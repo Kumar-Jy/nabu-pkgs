@@ -10,7 +10,7 @@ for candidate in /usr/bin/brave-browser /usr/bin/brave /opt/brave.com/brave/brav
     fi
 done
 
-FLAGS="--ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport"
+FLAGS="--ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport --disable-features=Vulkan"
 
 if [ -n "$REAL_BIN" ]; then
     exec "$REAL_BIN" $FLAGS "$@"

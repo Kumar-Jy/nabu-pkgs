@@ -10,7 +10,7 @@ for candidate in /usr/bin/google-chrome-stable /usr/bin/google-chrome /opt/googl
     fi
 done
 
-FLAGS="--ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport"
+FLAGS="--ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport --disable-features=Vulkan"
 
 if [ -n "$REAL_BIN" ]; then
     exec "$REAL_BIN" $FLAGS "$@"
