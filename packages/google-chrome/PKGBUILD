@@ -2,7 +2,7 @@
 
 pkgname=google-chrome
 pkgver=153.0.8010.36
-pkgrel=4
+pkgrel=5
 pkgdesc="The popular web browser by Google (Stable Channel)"
 arch=('aarch64')
 url="https://www.google.com/chrome"
@@ -54,11 +54,11 @@ package() {
   # Qualcomm SM8150 iris driver.  Without these the GPU process always falls
   # back to the FFmpeg software decoder.  WebRtcPipeWireCamera is still hidden
   # in Chrome 158, so enable it explicitly for libcamera camera access.
-  sed -i 's|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera|' \
+  sed -i 's|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera --disable-features=Vulkan|' \
     "${pkgdir}/usr/share/applications/google-chrome.desktop" \
     "${pkgdir}/usr/share/applications/com.google.Chrome.desktop"
 
-  sed -i 's|exec -a "\$0" "\$HERE/chrome" "\$@"|exec -a "\$0" "\$HERE/chrome" --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera "\$@"|' \
+  sed -i 's|exec -a "\$0" "\$HERE/chrome" "\$@"|exec -a "\$0" "\$HERE/chrome" --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera --disable-features=Vulkan "\$@"|' \
     "${pkgdir}/opt/google/chrome/google-chrome"
 
   # libva cannot auto-detect a DRM driver on Qualcomm SoCs, so select the iris
