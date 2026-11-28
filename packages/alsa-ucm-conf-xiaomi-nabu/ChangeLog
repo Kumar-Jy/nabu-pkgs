@@ -1,3 +1,7 @@
+2026-11-28 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+	* 1.0-10:
+	- Audio: set session.suspend-timeout-seconds = 5 in 50-nabu-alsa.conf so Q6ASM ALSA PCM cleanly closes on idle and across s2idle suspend/resume instead of desyncing on wake.
+
 2026-11-25 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
 	* 1.0-9:
 	- Audio: realign PipeWire quantum (960) with the 480-frame Qualcomm hardware period and set ALSA period 480/8, headroom 480 to fix speaker crackling.
