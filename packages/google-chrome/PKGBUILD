@@ -1,8 +1,8 @@
 # Maintainer: Kumar-Jy
 
 pkgname=google-chrome
-pkgver=153.0.8010.36
-pkgrel=5
+pkgver=158.0.8127.88
+pkgrel=2
 pkgdesc="The popular web browser by Google (Stable Channel)"
 arch=('aarch64')
 url="https://www.google.com/chrome"
