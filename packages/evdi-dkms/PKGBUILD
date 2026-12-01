@@ -6,7 +6,7 @@
 _pkgname="evdi"
 pkgname="$_pkgname-dkms"
 pkgver=1.15.0
-pkgrel=1
+pkgrel=2
 pkgdesc="Kernel module and library to enable management of multiple screens"
 url="https://github.com/DisplayLink/evdi"
 license=('GPL-2.0-only' 'LGPL-2.1-only' 'MIT')
@@ -17,11 +17,14 @@ provides=("$_pkgname=$pkgver")
 conflicts=("$_pkgname")
 
 _pkgsrc="$_pkgname-$pkgver"
-source=("$_pkgsrc.tar.gz"::"$url/archive/v$pkgver/$_pkgsrc.tar.gz")
-sha256sums=('c19cd1120b43a0d88e91cdd893b592a56b9a904ead25ea8299eb4b451f649899')
+source=("$_pkgsrc.tar.gz"::"$url/archive/v$pkgver/$_pkgsrc.tar.gz"
+        "linux-7.4.patch")
+sha256sums=('c19cd1120b43a0d88e91cdd893b592a56b9a904ead25ea8299eb4b451f649899'
+            '54d277395beb8352418a1602f8576e5dd2248667586e2d394efea14e71fca5e8')
 
 prepare() {
   sed -E -e '/^CLEAN=/d' -i "$_pkgsrc/module/dkms.conf"
+  patch -d "$_pkgsrc" -Np1 -i "$srcdir/linux-7.4.patch"
 }
 
 build() {

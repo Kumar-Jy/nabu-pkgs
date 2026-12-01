@@ -1,0 +1,54 @@
+--- a/module/evdi_drm_drv.h
++++ b/module/evdi_drm_drv.h
+@@ -36,7 +36,11 @@
+ #include <drm/drm_rect.h>
+ #include <drm/drm_gem.h>
+ #include <drm/drm_framebuffer.h>
++#if KERNEL_VERSION(7, 4, 0) <= LINUX_VERSION_CODE
++#include <drm/clients/drm_fbdev_helper.h>
++#else
+ #include <drm/drm_fb_helper.h>
++#endif
+ 
+ #include "evdi_debug.h"
+ #include "tests/evdi_test.h"
+--- a/module/evdi_fb.c
++++ b/module/evdi_fb.c
+@@ -19,7 +19,11 @@
+ #endif
+ #include <drm/drm_crtc.h>
+ #include <drm/drm_crtc_helper.h>
++#if KERNEL_VERSION(7, 4, 0) <= LINUX_VERSION_CODE
++#include <drm/clients/drm_fbdev_helper.h>
++#else
+ #include <drm/drm_fb_helper.h>
++#endif
+ #include <drm/drm_atomic.h>
+ #include <drm/drm_print.h>
+ #ifdef EVDI_HAVE_ATOMIC_DIRTYFB
+--- a/module/evdi_modeset.c
++++ b/module/evdi_modeset.c
+@@ -204,7 +204,11 @@ static void evdi_disable_vblank(__always_unused struct drm_crtc *crtc)
+ #endif
+ 
+ static const struct drm_crtc_funcs evdi_crtc_funcs = {
++#if KERNEL_VERSION(7, 4, 0) <= LINUX_VERSION_CODE
++	.atomic_create_state    = drm_atomic_helper_crtc_create_state,
++#else
+ 	.reset                  = drm_atomic_helper_crtc_reset,
++#endif
+ 	.destroy                = evdi_crtc_destroy,
+ 	.set_config             = drm_atomic_helper_set_config,
+ 	.page_flip              = drm_atomic_helper_page_flip,
+@@ -420,7 +424,11 @@ static const struct drm_plane_funcs evdi_plane_funcs = {
+ 	.update_plane = drm_atomic_helper_update_plane,
+ 	.disable_plane = drm_atomic_helper_disable_plane,
+ 	.destroy = drm_plane_cleanup,
++#if KERNEL_VERSION(7, 4, 0) <= LINUX_VERSION_CODE
++	.atomic_create_state    = drm_atomic_helper_plane_create_state,
++#else
+ 	.reset = drm_atomic_helper_plane_reset,
++#endif
+ 	.atomic_duplicate_state = drm_atomic_helper_plane_duplicate_state,
+ 	.atomic_destroy_state = drm_atomic_helper_plane_destroy_state,
+ };
