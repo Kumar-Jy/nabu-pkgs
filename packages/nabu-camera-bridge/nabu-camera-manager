@@ -1,0 +1,389 @@
+#!/usr/bin/env bash
+# Keep two V4L2 loopback cameras available and hand the single Nabu camera
+# pipeline to whichever device an application opens.
+set -uo pipefail
+
+FRONT_DEV=/dev/video42
+BACK_DEV=/dev/video43
+FRONT_CAM=/base/soc@0/cci@ac4a000/i2c-bus@1/camera@10
+BACK_CAM=/base/soc@0/cci@ac4a000/i2c-bus@0/camera@10
+
+GST=/usr/bin/gst-launch-1.0
+V4L2CTL=/usr/bin/v4l2-ctl
+FIND=/usr/bin/find
+BUSCTL=/usr/bin/busctl
+
+POLL_INTERVAL=0.4
+IDLE_GRACE=4
+# libcamera needs a moment to release the ISP links before the other sensor
+# can be started.
+SETTLE_DELAY=1.5
+ROTATION_SETTLE=1.5
+RETRY_DELAY=3
+
+# The Nabu camera sensor is mounted sideways. Rotate the image to match the
+# natural screen orientation (90r = clockwise, 90l = counterclockwise).
+# Front and rear sensors use slightly different orientation handling.
+# "auto" follows the accelerometer so the image stays upright when the
+# tablet is rotated. Set NABU_CAMERA_ROTATION to 90r/90l/180/identity to
+# force a fixed direction.
+ROTATION_MODE=${NABU_CAMERA_ROTATION:-auto}
+if [ "$ROTATION_MODE" = auto ]; then
+    ROTATION=90r
+else
+    ROTATION=$ROTATION_MODE
+fi
+real_rotation=""
+orientation=""
+orientation_count=0
+
+# Virtual camera frame. The sensor is 4:3. Rotated portrait orientations
+# produce a 3:4 image with side borders; landscape orientations fill 4:3.
+FRAME_WIDTH=1280
+FRAME_HEIGHT=960
+CONTENT_WIDTH=$((FRAME_HEIGHT * 3 / 4))
+PAD_X=$(((FRAME_WIDTH - CONTENT_WIDTH) / 2))
+
+STATE_DIR=${XDG_STATE_HOME:-$HOME/.local/state}/nabu-camera-bridge
+LOG=$STATE_DIR/bridge.log
+
+front_ph_pid=""
+back_ph_pid=""
+real_pid=""
+active=""
+started_pid=""
+
+mkdir -p "$STATE_DIR"
+if [ -f "$LOG" ] && [ "$(stat -c %s "$LOG" 2>/dev/null || echo 0)" -gt 1048576 ]; then
+    mv -f "$LOG" "$LOG.old"
+fi
+
+log() {
+    printf '%s %s\n' "$(date '+%F %T')" "$*" >>"$LOG"
+}
+
+read_orientation() {
+    local value
+    value=$("$BUSCTL" --system get-property \
+        net.hadess.SensorProxy /net/hadess/SensorProxy \
+        net.hadess.SensorProxy AccelerometerOrientation 2>/dev/null) || return 1
+    value=${value#s \"}
+    printf '%s\n' "${value%\"}"
+}
+
+rotation_for() {
+    local which=$1 orient=$2
+    case "$which:$orient" in
+        front:normal)    echo 90r ;;
+        front:left-up)   echo identity ;;
+        front:bottom-up) echo 90l ;;
+        front:right-up)  echo 180 ;;
+        back:normal)     echo 90r ;;
+        back:left-up)    echo 180 ;;
+        back:bottom-up)  echo 90l ;;
+        back:right-up)   echo identity ;;
+        *) return 1 ;;
+    esac
+}
+
+# The accelerometer needs a couple of samples before a rotation is trusted;
+# this avoids restarting the camera on a single noisy reading.
+update_rotation() {
+    [ "$ROTATION_MODE" = auto ] || return 0
+
+    local current next
+    current=$(read_orientation) || return 0
+    case "$current" in
+        normal|left-up|bottom-up|right-up) ;;
+        *) return 0 ;;
+    esac
+
+    if [ "$current" = "$orientation" ]; then
+        [ "$orientation_count" -lt 2 ] && orientation_count=$((orientation_count + 1))
+    else
+        orientation=$current
+        orientation_count=1
+    fi
+    [ "$orientation_count" -ge 2 ] || return 0
+
+    rotation_camera=${active:-$last_open}
+    next=$(rotation_for "$rotation_camera" "$orientation") || return 0
+    if [ "$next" != "$ROTATION" ]; then
+        ROTATION=$next
+        log "orientation $orientation ($rotation_camera): rotation $ROTATION"
+    fi
+}
+
+dev_for() {
+    case "$1" in
+        front) echo "$FRONT_DEV" ;;
+        back)  echo "$BACK_DEV" ;;
+        *)     return 1 ;;
+    esac
+}
+
+cam_for() {
+    case "$1" in
+        front) echo "$FRONT_CAM" ;;
+        back)  echo "$BACK_CAM" ;;
+        *)     return 1 ;;
+    esac
+}
+
+start_placeholder() {
+    local which=$1 dev
+    dev=$(dev_for "$which") || return 1
+    "$GST" -q videotestsrc is-live=true pattern=black \
+        ! "video/x-raw,width=$FRAME_WIDTH,height=$FRAME_HEIGHT,framerate=30/1" \
+        ! videoconvert \
+        ! v4l2sink device="$dev" >/dev/null 2>&1 &
+    started_pid=$!
+}
+
+start_real() {
+    local which=$1 dev cam content_width content_height
+    local box=(top=0 bottom=0 left=0 right=0)
+    local rotation=$ROTATION
+    dev=$(dev_for "$which") || return 1
+    cam=$(cam_for "$which") || return 1
+
+    if [ "$ROTATION_MODE" = auto ]; then
+        rotation=$(rotation_for "$which" "$orientation") || rotation=$ROTATION
+        ROTATION=$rotation
+    fi
+
+    case "$rotation" in
+        90r|90l)
+            content_width=$CONTENT_WIDTH
+            content_height=$FRAME_HEIGHT
+            box=(left=-"$PAD_X" right=-"$PAD_X" top=0 bottom=0)
+            ;;
+        *)
+            content_width=$FRAME_WIDTH
+            content_height=$FRAME_HEIGHT
+            box=(top=0 bottom=0 left=0 right=0)
+            ;;
+    esac
+
+    "$GST" -q libcamerasrc camera-name="$cam" \
+        ! "video/x-raw,width=$FRAME_WIDTH,height=$FRAME_HEIGHT,framerate=30/1" \
+        ! videoflip video-direction="$rotation" \
+        ! videoscale \
+        ! "video/x-raw,width=$content_width,height=$content_height" \
+        ! videobox "${box[@]}" \
+        ! videoconvert \
+        ! "video/x-raw,format=YUY2,width=$FRAME_WIDTH,height=$FRAME_HEIGHT" \
+        ! v4l2sink device="$dev" >>"$LOG" 2>&1 &
+    started_pid=$!
+    real_rotation=$rotation
+}
+
+stop_proc() {
+    local pid=${1:-}
+    [ -n "$pid" ] || return 0
+    kill "$pid" 2>/dev/null || true
+    for _ in {1..20}; do
+        kill -0 "$pid" 2>/dev/null || break
+        sleep 0.05
+    done
+    kill -9 "$pid" 2>/dev/null || true
+    wait "$pid" 2>/dev/null || true
+}
+
+restart_real() {
+    [ -n "$active" ] && [ -n "$real_pid" ] || return 0
+    log "rotating $active camera to $ROTATION"
+    stop_proc "$real_pid"
+    real_pid=""
+    sleep "$ROTATION_SETTLE"
+    start_real "$active"
+    real_pid=$started_pid
+}
+
+# True when a process other than our own producers has the device open.
+consumer_open() {
+    local dev=$1 path pid
+    while IFS= read -r path; do
+        pid=${path#/proc/}
+        pid=${pid%%/*}
+        [ "$pid" = "$front_ph_pid" ] && continue
+        [ "$pid" = "$back_ph_pid" ] && continue
+        [ "$pid" = "$real_pid" ] && continue
+        return 0
+    done < <("$FIND" /proc/[0-9]*/fd -lname "$dev" -print 2>/dev/null)
+    return 1
+}
+
+restore_placeholder() {
+    local which=$1
+    if [ "$which" = front ]; then
+        stop_proc "$front_ph_pid"
+        start_placeholder front
+        front_ph_pid=$started_pid
+    elif [ "$which" = back ]; then
+        stop_proc "$back_ph_pid"
+        start_placeholder back
+        back_ph_pid=$started_pid
+    fi
+}
+
+activate() {
+    local which=$1
+    [ "$which" = "$active" ] && [ -n "$real_pid" ] && return 0
+
+    log "activating $which camera"
+    stop_proc "$real_pid"
+    real_pid=""
+
+    # Give the previously active device its placeholder back.
+    [ -n "$active" ] && restore_placeholder "$active"
+
+    # The camera hardware only supports one pipeline at a time.
+    if [ "$which" = front ]; then
+        stop_proc "$front_ph_pid"
+        front_ph_pid=""
+    else
+        stop_proc "$back_ph_pid"
+        back_ph_pid=""
+    fi
+
+    sleep "$SETTLE_DELAY"
+    start_real "$which"
+    real_pid=$started_pid
+    active=$which
+}
+
+deactivate() {
+    [ -n "$active" ] || return 0
+    log "releasing $active camera (idle)"
+    stop_proc "$real_pid"
+    real_pid=""
+    restore_placeholder "$active"
+    active=""
+}
+
+cleanup() {
+    log "shutting down"
+    stop_proc "$real_pid"
+    stop_proc "$front_ph_pid"
+    stop_proc "$back_ph_pid"
+    exit 0
+}
+trap cleanup TERM INT HUP
+
+# Wait for both loopback devices (the module may still be loading).
+for _ in {1..150}; do
+    [ -e "$FRONT_DEV" ] && [ -e "$BACK_DEV" ] && break
+    sleep 0.2
+done
+if [ ! -e "$FRONT_DEV" ] || [ ! -e "$BACK_DEV" ]; then
+    log "camera devices did not appear"
+    exit 1
+fi
+
+# Pin both devices to a format Telegram understands, then lock it so every
+# producer (placeholder or real camera) reuses it. keep_format also lets a
+# new producer take over while a consumer is still streaming;
+# sustain_framerate keeps that consumer fed during the swap.
+for dev in "$FRONT_DEV" "$BACK_DEV"; do
+    for _ in {1..50}; do
+        "$V4L2CTL" -d "$dev" -c keep_format=0 -c sustain_framerate=0 >/dev/null 2>&1 || { sleep 0.1; continue; }
+        "$V4L2CTL" -d "$dev" --set-fmt-video=width="$FRAME_WIDTH",height="$FRAME_HEIGHT",pixelformat=YUYV >/dev/null 2>&1 || { sleep 0.1; continue; }
+        "$V4L2CTL" -d "$dev" --set-parm=30 >/dev/null 2>&1 || { sleep 0.1; continue; }
+        "$V4L2CTL" -d "$dev" -c keep_format=1 -c sustain_framerate=1 >/dev/null 2>&1 || { sleep 0.1; continue; }
+        break
+    done
+done
+
+# Start with the tablet's current orientation instead of waiting for the
+# first polling cycle.
+if [ "$ROTATION_MODE" = auto ]; then
+    initial=$(read_orientation) || initial=""
+    if initial_rotation=$(rotation_for front "$initial"); then
+        ROTATION=$initial_rotation
+        orientation=$initial
+        orientation_count=2
+    fi
+fi
+
+start_placeholder front
+front_ph_pid=$started_pid
+start_placeholder back
+back_ph_pid=$started_pid
+
+log "ready: $FRONT_DEV (front), $BACK_DEV (back)"
+
+prev_front=0
+prev_back=0
+idle_since=""
+last_open=front
+real_retry_after=0
+
+while :; do
+    update_rotation
+
+    front_open=0
+    back_open=0
+    consumer_open "$FRONT_DEV" && front_open=1
+    consumer_open "$BACK_DEV" && back_open=1
+
+    if [ "$front_open" = 1 ] && [ "$prev_front" = 0 ]; then
+        last_open=front
+    fi
+    if [ "$back_open" = 1 ] && [ "$prev_back" = 0 ]; then
+        last_open=back
+    fi
+
+    target=""
+    if [ "$front_open" = 1 ] && [ "$back_open" = 0 ]; then
+        target=front
+    elif [ "$back_open" = 1 ] && [ "$front_open" = 0 ]; then
+        target=back
+    elif [ "$front_open" = 1 ] && [ "$back_open" = 1 ]; then
+        target=$last_open
+    fi
+
+    if [ -n "$target" ] && [ "$SECONDS" -ge "$real_retry_after" ] \
+        && { [ "$target" != "$active" ] || [ -z "$real_pid" ]; }; then
+        activate "$target"
+        idle_since=""
+    fi
+
+    # Follow the tablet while the camera is actually streaming.
+    if [ -n "$real_pid" ] && [ "$real_rotation" != "$ROTATION" ]; then
+        restart_real
+    fi
+
+    if [ -z "$target" ]; then
+        if [ -n "$active" ]; then
+            [ -n "$idle_since" ] || idle_since=$SECONDS
+            if [ $((SECONDS - idle_since)) -ge "$IDLE_GRACE" ]; then
+                deactivate
+                idle_since=""
+            fi
+        fi
+    else
+        idle_since=""
+    fi
+
+    # Recover if a producer died unexpectedly.
+    if [ -n "$real_pid" ] && ! kill -0 "$real_pid" 2>/dev/null; then
+        log "producer for $active exited unexpectedly"
+        real_pid=""
+        restore_placeholder "$active"
+        active=""
+        real_retry_after=$((SECONDS + RETRY_DELAY))
+    fi
+    if [ -n "$front_ph_pid" ] && ! kill -0 "$front_ph_pid" 2>/dev/null; then
+        start_placeholder front
+        front_ph_pid=$started_pid
+    fi
+    if [ -n "$back_ph_pid" ] && ! kill -0 "$back_ph_pid" 2>/dev/null; then
+        start_placeholder back
+        back_ph_pid=$started_pid
+    fi
+
+    prev_front=$front_open
+    prev_back=$back_open
+    sleep "$POLL_INTERVAL"
+done

@@ -1,0 +1,15 @@
+[Unit]
+Description=Nabu front/back camera to V4L2 loopback bridge
+Documentation=man:gst-launch-1.0(1)
+After=graphical-session.target
+Conflicts=nabu-camera-loopback.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/nabu-camera-manager
+Restart=on-failure
+RestartSec=2
+KillMode=mixed
+
+[Install]
+WantedBy=default.target
