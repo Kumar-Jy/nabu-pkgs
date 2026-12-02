@@ -1,3 +1,7 @@
+2026-12-02 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+	* 1.0-11:
+	- Audio: raise 99-nabu-speaker-protection.conf high-pass filter from 65 Hz to 130 Hz and add swh-plugins fastLookaheadLimiter (-6.5 dB ceiling) to prevent CS35L41 +6.50 dB analog clipping and speaker crackling at high volume.
+
 2026-11-28 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
 	* 1.0-10:
 	- Audio: set session.suspend-timeout-seconds = 5 in 50-nabu-alsa.conf so Q6ASM ALSA PCM cleanly closes on idle and across s2idle suspend/resume instead of desyncing on wake.
