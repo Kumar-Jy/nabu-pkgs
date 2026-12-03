@@ -1,4 +1,4 @@
-# nabu-camera-bridge
+# camera-bridge
 
 Exposes the Xiaomi Pad 5 front and back cameras as standard single-plane V4L2
 devices named `Nabu Front Camera` (`/dev/video42`) and `Nabu Back Camera`
@@ -18,11 +18,11 @@ device and hands over the real camera pipeline to whichever device an app opens.
 ## Usage
 
 ```bash
-nabu-camera-bridge enable   # start now and at login
-nabu-camera-bridge disable  # stop and disable at login
-nabu-camera-bridge start
-nabu-camera-bridge status
-nabu-camera-bridge stop
+camera-bridge enable   # start now and at login (enabled automatically on install)
+camera-bridge disable  # stop and disable at login
+camera-bridge start
+camera-bridge status
+camera-bridge stop
 ```
 
 ## Notes

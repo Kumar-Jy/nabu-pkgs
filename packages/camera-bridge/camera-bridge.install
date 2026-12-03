@@ -1,0 +1,15 @@
+post_install() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --global enable nabu-camera-manager.service >/dev/null 2>&1 || true
+  fi
+}
+
+post_upgrade() {
+  post_install
+}
+
+pre_remove() {
+  if command -v systemctl >/dev/null 2>&1; then
+    systemctl --global disable nabu-camera-manager.service >/dev/null 2>&1 || true
+  fi
+}

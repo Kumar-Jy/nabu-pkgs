@@ -1,23 +1,28 @@
 # Maintainer: Kumar-Jy <https://github.com/Kumar-Jy>
 # Zero-config V4L2 camera bridge for Xiaomi Pad 5 (nabu)
 
-pkgname=nabu-camera-bridge
+pkgname=camera-bridge
 pkgver=1.1.0
-pkgrel=2
+pkgrel=3
 pkgdesc="Zero-config V4L2 loopback bridge exposing Nabu front and back cameras"
 arch=('any')
 url="https://github.com/Kumar-Jy/nabu-pkgs"
 license=('MIT')
 depends=('v4l2loopback-dkms' 'v4l2loopback-utils' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-plugin-libcamera' 'libcamera' 'v4l-utils')
+conflicts=('nabu-camera-bridge')
+replaces=('nabu-camera-bridge')
+install=camera-bridge.install
 source=('nabu-camera-manager.service'
         'nabu-camera-manager'
-        'nabu-camera-bridge'
+        'camera-bridge'
         'nabu-v4l2loopback.conf'
         'nabu-v4l2loopback-load.conf'
         '99-nabu-camera-loopback.rules'
+        'camera-bridge.install'
         'LICENSE'
         'README.md')
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP'
             'SKIP'
             'SKIP'
@@ -29,7 +34,7 @@ sha256sums=('SKIP'
 package() {
   install -Dm644 "$srcdir/nabu-camera-manager.service" "$pkgdir/usr/lib/systemd/user/nabu-camera-manager.service"
   install -Dm755 "$srcdir/nabu-camera-manager" "$pkgdir/usr/bin/nabu-camera-manager"
-  install -Dm755 "$srcdir/nabu-camera-bridge" "$pkgdir/usr/bin/nabu-camera-bridge"
+  install -Dm755 "$srcdir/camera-bridge" "$pkgdir/usr/bin/camera-bridge"
   install -Dm644 "$srcdir/nabu-v4l2loopback.conf" "$pkgdir/usr/lib/modprobe.d/nabu-v4l2loopback.conf"
   install -Dm644 "$srcdir/nabu-v4l2loopback-load.conf" "$pkgdir/usr/lib/modules-load.d/nabu-v4l2loopback.conf"
   install -Dm644 "$srcdir/99-nabu-camera-loopback.rules" "$pkgdir/usr/lib/udev/rules.d/99-nabu-camera-loopback.rules"

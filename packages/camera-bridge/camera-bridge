@@ -5,7 +5,7 @@ SERVICE="${NABU_CAMERA_SERVICE:-nabu-camera-manager.service}"
 
 usage() {
     cat <<EOF
-Usage: nabu-camera-bridge <command>
+Usage: camera-bridge <command>
 
 Commands:
   start     Start the camera bridge now
