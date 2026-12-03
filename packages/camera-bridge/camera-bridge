@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+SERVICE="${NABU_CAMERA_SERVICE:-nabu-camera-manager.service}"
+
+usage() {
+    cat <<EOF
+Usage: camera-bridge <command>
+
+Commands:
+  start     Start the camera bridge now
+  stop      Stop the camera bridge
+  restart   Restart the camera bridge
+  status    Show the bridge service status
+  enable    Start the bridge at login and keep it running
+  disable   Stop the bridge and disable it at login
+EOF
+}
+
+case "${1:-status}" in
+    start)
+        systemctl --user disable --now nabu-camera-loopback.service >/dev/null 2>&1 || true
+        systemctl --user start "$SERVICE"
+        ;;
+    stop)    systemctl --user stop "$SERVICE" ;;
+    restart) systemctl --user restart "$SERVICE" ;;
+    status)  systemctl --user status "$SERVICE" --no-pager ;;
+    enable)
+        systemctl --user disable --now nabu-camera-loopback.service >/dev/null 2>&1 || true
+        systemctl --user enable --now "$SERVICE"
+        ;;
+    disable) systemctl --user disable --now "$SERVICE" ;;
+    -h|--help|help) usage ;;
+    *) usage >&2; exit 2 ;;
+esac

@@ -1,0 +1,20 @@
+Package: camera-bridge
+Version: 1.1.0-3
+Architecture: all
+Maintainer: Kumar-Jy <https://github.com/Kumar-Jy>
+Section: utils
+Priority: optional
+Depends: v4l2loopback-dkms, v4l2loopback-utils, gstreamer1.0-tools, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libcamera, v4l-utils
+Conflicts: nabu-camera-bridge
+Replaces: nabu-camera-bridge
+Description: V4L2 camera bridge for Xiaomi Pad 5 (nabu)
+ Exposes the Nabu front and back cameras as single-plane V4L2 devices named
+ "Nabu Front Camera" and "Nabu Back Camera" through v4l2loopback. Applications
+ that cannot use the multi-plane qcom-camss devices can then use the cameras
+ and switch between them from the camera selector.
+ .
+ Enabled automatically at login; manual control is available through
+ camera-bridge (start/stop/enable/disable).
+ .
+ The bridge rotates frames automatically to keep the camera image upright when
+ the tablet is rotated.

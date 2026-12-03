@@ -26,6 +26,7 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 | **`nabu-torch`** | Dual rear camera flash controller with GUI slider intensity control, CLI tool (`torch` / `flashlight`), and quick toggles. |
 | **`nabu-pmac`** | Derives a permanent, deterministic Wi-Fi MAC address from the SoC serial number to prevent random MAC changes across reboots. |
 | **`camera-studio`** | Full-fledged GTK4 / Libadwaita camera studio with real-time tablet orientation tracking, VCM autofocus control (tap-to-focus, slider, presets), manual exposure and gain adjustment, color presets, photo & video recording, and built-in photo gallery. |
+| **`camera-bridge`** | Zero-config V4L2 loopback bridge exposing the Nabu front and back cameras (`Nabu Front Camera` / `Nabu Back Camera`) to any V4L2/WebRTC app, with automatic camera switching, orientation handling, and login autostart. |
 | **`system-monitor`** | Universal hardware and system telemetry monitor (GTK4 / Libadwaita) with GPU (Adreno 640), CPU, RAM, charging power draw, and sensor metrics. |
 
 ---
