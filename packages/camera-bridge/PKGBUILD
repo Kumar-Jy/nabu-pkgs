@@ -3,7 +3,7 @@
 
 pkgname=camera-bridge
 pkgver=1.1.0
-pkgrel=3
+pkgrel=4
 pkgdesc="Zero-config V4L2 loopback bridge exposing Nabu front and back cameras"
 arch=('any')
 url="https://github.com/Kumar-Jy/nabu-pkgs"
