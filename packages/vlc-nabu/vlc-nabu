@@ -3,4 +3,9 @@ set -eu
 # vlc-nabu: Launch VLC with Qualcomm Iris VA-API hardware decoding
 export LIBVA_DRIVER_NAME="vpu"
 
-exec /usr/bin/vlc --avcodec-hw=vaapi "$@"
+exec /usr/bin/vlc \
+    --avcodec-hw=vaapi \
+    --aout=alsa \
+    --alsa-audio-device=pipewire \
+    --audio-resampler=speex \
+    "$@"
