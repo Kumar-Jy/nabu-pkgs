@@ -134,8 +134,7 @@ start_placeholder() {
     local which=$1 dev
     dev=$(dev_for "$which") || return 1
     "$GST" -q videotestsrc is-live=true pattern=black \
-        ! "video/x-raw,width=$FRAME_WIDTH,height=$FRAME_HEIGHT,framerate=30/1" \
-        ! videoconvert \
+        ! "video/x-raw,format=YUY2,width=$FRAME_WIDTH,height=$FRAME_HEIGHT,framerate=30/1" \
         ! v4l2sink device="$dev" >/dev/null 2>&1 &
     started_pid=$!
 }
