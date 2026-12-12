@@ -26,9 +26,10 @@ install -Dm644 %{_sourcedir}/nabu-v4l2loopback.conf %{buildroot}%{_modprobedir}/
 install -Dm644 %{_sourcedir}/nabu-v4l2loopback-load.conf %{buildroot}%{_modulesloaddir}/nabu-v4l2loopback.conf
 install -Dm644 %{_sourcedir}/99-nabu-camera-loopback.rules %{buildroot}%{_udevrulesdir}/99-nabu-camera-loopback.rules
 install -Dm644 %{_sourcedir}/README.md %{buildroot}%{_docdir}/%{name}/README.md
+install -Dm644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 
 %files
-%license %{_sourcedir}/LICENSE
+%license %{_licensedir}/%{name}/LICENSE
 %doc %{_docdir}/%{name}/README.md
 %{_bindir}/nabu-camera-manager
 %{_bindir}/camera-bridge
