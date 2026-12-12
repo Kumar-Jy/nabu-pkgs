@@ -1,0 +1,58 @@
+Name:           iio-sensor-proxy
+Version:        3.9
+Release:        1.nabu2%{?dist}
+Summary:        IIO accelerometer sensor to input device proxy (with Snapdragon SSC support)
+License:        GPL-3.0-or-later
+URL:            https://gitlab.freedesktop.org/hadess/iio-sensor-proxy
+
+Requires:       libssc
+Requires:       polkit
+
+%description
+IIO accelerometer sensor to input device proxy with Snapdragon SSC support
+patched for Xiaomi Pad 5 (nabu).
+
+%prep
+rm -rf src
+git clone --depth 1 --branch %{version} https://gitlab.freedesktop.org/hadess/iio-sensor-proxy.git src
+EXPECTED_COMMIT="0085ddf8ecb173a1c5fcf2344aa40e561125354f"
+ACTUAL_COMMIT=$(git -C src rev-parse HEAD)
+[ "$ACTUAL_COMMIT" = "$EXPECTED_COMMIT" ] || exit 1
+cd src
+patch -Np1 -i %{_sourcedir}/0001-fix-ssc-race-condition.patch
+patch -Np1 -i %{_sourcedir}/0002-ssc-proximity-nabu-sar-fallback.patch
+
+%build
+cd src
+meson setup build \
+    --prefix=%{_prefix} \
+    --libdir=%{_libdir} \
+    --buildtype=release \
+    -Dsystemdsystemunitdir=%{_unitdir} \
+    -Dudevrulesdir=%{_udevrulesdir} \
+    -Dssc-support=enabled \
+    -Dgtk_doc=false \
+    -Dgtk-tests=false \
+    -Dtests=false
+ninja -C build
+
+%install
+cd src
+DESTDIR=%{buildroot} ninja -C build install
+RULES="%{buildroot}%{_udevrulesdir}/80-iio-sensor-proxy.rules"
+if grep -q 'fastrpc-adsp.*ssc-accel' "$RULES"; then
+    echo "ERROR: ADSP must not be tagged as an accelerometer" >&2
+    exit 1
+fi
+if ! grep -q 'fastrpc-sdsp.*ssc-light.*ssc-compass.*ssc-proximity' "$RULES"; then
+    echo "ERROR: unexpected SDSP sensor tagging in 80-iio-sensor-proxy.rules" >&2
+    exit 1
+fi
+
+%files
+%{_bindir}/*
+%{_libexecdir}/*
+%{_unitdir}/*
+%{_udevrulesdir}/*
+%{_datadir}/dbus-1/*
+%{_datadir}/polkit-1/*

@@ -35,7 +35,11 @@ echo "==> Building all local RPM packages from $ROOT_DIR/packages..."
 # Build libssc first if present (iio-sensor-proxy links against it)
 if [ -d "$ROOT_DIR/packages/libssc" ]; then
     build_pkg "$ROOT_DIR/packages/libssc"
-    sudo dnf install -y "$OUTPUT_DIR"/libssc*.rpm 2>/dev/null || true
+    if [ "$(id -u)" -eq 0 ]; then
+        dnf install -y "$OUTPUT_DIR"/libssc*.rpm || true
+    else
+        sudo dnf install -y "$OUTPUT_DIR"/libssc*.rpm || true
+    fi
 fi
 
 for pkg in "$ROOT_DIR/packages"/*; do
