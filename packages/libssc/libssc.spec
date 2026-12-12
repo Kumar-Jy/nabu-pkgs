@@ -39,8 +39,7 @@ cd src
 DESTDIR=%{buildroot} ninja -C build install
 
 %files
+%{_bindir}/*
 %{_libdir}/lib*.so*
 %{_libdir}/pkgconfig/*.pc
-%{_libdir}/girepository-1.0/*
 %{_includedir}/*
-%{_datadir}/gir-1.0/*
