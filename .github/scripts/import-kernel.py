@@ -21,6 +21,7 @@ from datetime import datetime
 def parse_args():
     parser = argparse.ArgumentParser(description="Import linux-nabu package from Release or CI Artifact")
     parser.add_argument("--pkgver", default="latest", help="Target kernel pkgver (e.g. 7.3.1, 7.3, or 'latest')")
+    parser.add_argument("--pkgbase", choices=("linux-nabu", "linux-nabu-rc"), default="linux-nabu", help="Expected package track; never rename stable binaries into RC packages")
     parser.add_argument("--pkgrel", type=int, default=0, help="Target pkgrel if new version (default: 0)")
     parser.add_argument("--repo", default="Kumar-Jy/linux", help="Upstream kernel repository")
     parser.add_argument("--branch", default="nabu/7.3.y", help="Upstream branch for CI runs")
@@ -218,29 +219,63 @@ def download_candidate(cand, dest_dir, branch, repo="Kumar-Jy/linux"):
         os.remove(zip_dest)
 
 def inspect_package(pkg_path):
+    digest = hashlib.sha256()
     with open(pkg_path, "rb") as f:
-        pkg_bytes = f.read()
-    h = hashlib.sha256(pkg_bytes).hexdigest()
-
-    tf = tarfile.open(fileobj=io.BytesIO(pkg_bytes), mode="r:*")
-    info = {"sha256": h}
-    try:
-        pf = tf.extractfile(".PKGINFO")
-        if pf:
-            for line in pf.read().decode("utf-8", errors="ignore").splitlines():
-                if " = " in line:
-                    k, v = line.split(" = ", 1)
-                    k = k.strip()
-                    v = v.strip()
-                    if k == "pkgname":
-                        info["pkgname"] = v
-                    elif k == "pkgver":
-                        info["pkgver"] = v
-                    elif k == "builddate":
-                        info["builddate"] = int(v)
-    except Exception as e:
-        print(f"Warning extracting .PKGINFO from {pkg_path}: {e}")
+        for chunk in iter(lambda: f.read(1024 * 1024), b""):
+            digest.update(chunk)
+    # Ubuntu's Python tarfile lacks zstd support; bsdtar handles both formats.
+    metadata = subprocess.check_output(["bsdtar", "-xOf", pkg_path, ".PKGINFO"], text=True)
+    info = {"sha256": digest.hexdigest()}
+    for line in metadata.splitlines():
+        if " = " not in line:
+            continue
+        k, v = line.split(" = ", 1)
+        if k in ("pkgname", "pkgver"):
+            info[k] = v
+        elif k == "builddate":
+            info[k] = int(v)
+        elif k in ("provides", "replaces", "conflict"):
+            info.setdefault(k, []).append(v)
     return info
+
+def validate_packages(pkg_paths, pkgbase, pkgver):
+    """Reject the wrong track/version before anything reaches the repository."""
+    expected = {pkgbase, f"{pkgbase}-headers"}
+    allowed = expected | ({"linux-nabu-uki"} if pkgbase == "linux-nabu" else set())
+    packages = {}
+    versions = set()
+    for path in pkg_paths:
+        info = inspect_package(path)
+        name = info.get("pkgname", "")
+        version = info.get("pkgver", "")
+        if name not in allowed or name in packages:
+            raise ValueError(f"Unexpected or duplicate package {name!r}; expected track {pkgbase}")
+        if pkgver and pkgver != "latest" and not re.match(r"^" + re.escape(pkgver) + r"(?:[.\-]|$)", version):
+            raise ValueError(f"Package {name} version {version!r} does not match {pkgver}")
+        if pkgbase == "linux-nabu-rc" and not re.search(r"(?:[.\-])rc\d", version):
+            raise ValueError(f"RC track requires a release candidate, got {version!r}")
+        if pkgbase == "linux-nabu-rc":
+            stable_name = "linux-nabu" if name == pkgbase else "linux-nabu-headers"
+            conflicts = {re.split(r"[<>=]", value)[0] for value in info.get("conflict", [])}
+            aliases = {re.split(r"[<>=]", value)[0] for key in ("provides", "replaces") for value in info.get(key, [])}
+            if stable_name not in conflicts or aliases & {"linux-nabu", "linux-nabu-headers"}:
+                raise ValueError(f"Unsafe RC metadata for {name}: must conflict with, not provide/replace stable")
+        packages[name] = (path, info)
+        versions.add(version)
+    if not expected.issubset(packages) or len(versions) != 1:
+        raise ValueError("Import requires matching kernel and headers packages")
+    return packages
+
+def version_key(ver):
+    """Order Linux versions numerically, with RCs before their final release."""
+    match = re.fullmatch(r"(.*?)(?:[.\-]rc(\d+))?", ver)
+    base, rc = match.groups()
+    release = tuple(
+        (1, int(part)) if part.isdigit() else (0, part)
+        for part in re.split(r"(\d+)", base)
+        if part
+    )
+    return release, rc is None, int(rc) if rc is not None else 0
 
 def get_existing_db_pkg(db_url, pkgname):
     try:
@@ -258,6 +293,9 @@ def get_existing_db_pkg(db_url, pkgname):
                     if line.startswith("%") and line.endswith("%") and i + 1 < len(lines):
                         k = line[1:-1]
                         entry[k] = lines[i+1]
+                # Prefixes overlap: linux-nabu must not match headers or RC.
+                if entry.get("NAME") != pkgname:
+                    continue
                 v = entry.get("VERSION", "")
                 if "-" in v:
                     base_v, rel_v = v.rsplit("-", 1)
@@ -271,7 +309,7 @@ def get_existing_db_pkg(db_url, pkgname):
                 if best is None:
                     best = entry
                 else:
-                    if base_v > best["base_ver"] or (base_v == best["base_ver"] and entry["rel_num"] > best["rel_num"]):
+                    if (version_key(base_v), entry["rel_num"]) > (version_key(best["base_ver"]), best["rel_num"]):
                         best = entry
         return best
     except Exception as e:
@@ -294,16 +332,13 @@ def main():
 
         print(f"Downloaded package files: {pkg_files}")
 
-        main_pkg_file = next((f for f in pkg_files if f.startswith("linux-nabu-") and not f.startswith("linux-nabu-headers-")), None)
-        if not main_pkg_file:
-            print("ERROR: Could not locate main linux-nabu package file.")
-            sys.exit(1)
-
-        main_pkg_path = os.path.join(tmp_dir, main_pkg_file)
-        cand_info = inspect_package(main_pkg_path)
+        packages = validate_packages(
+            [os.path.join(tmp_dir, f) for f in pkg_files], args.pkgbase, args.pkgver
+        )
+        main_pkg_path, cand_info = packages[args.pkgbase]
         print(f"Candidate package: {cand_info}")
 
-        existing_info = get_existing_db_pkg(args.db_url, "linux-nabu")
+        existing_info = get_existing_db_pkg(args.db_url, args.pkgbase)
         print(f"Existing package in db: {existing_info}")
 
         cand_pkgver_full = cand_info.get("pkgver", "")
@@ -321,9 +356,11 @@ def main():
         target_pkgrel = args.pkgrel if args.pkgrel > 0 else cand_rel
 
         if existing_info is None:
-            print(f"No existing linux-nabu in database. New build accepted.")
+            print(f"No existing {args.pkgbase} in database. New build accepted.")
             is_new_build = True
             target_pkgrel = cand_rel
+        elif version_key(cand_base_ver) < version_key(existing_info["base_ver"]):
+            print(f"::notice::Ignoring older kernel {cand_base_ver}; repository already has {existing_info['base_ver']}.")
         elif cand_base_ver != existing_info.get("base_ver"):
             print(f"New base version detected ({cand_base_ver} vs existing {existing_info.get('base_ver')}). New build accepted.")
             is_new_build = True
@@ -339,7 +376,9 @@ def main():
             print(f"  Existing db: sha256={existing_sha256}, builddate={existing_builddate}")
             print(f"  Candidate:   sha256={cand_sha256}, builddate={cand_builddate}")
 
-            if cand_sha256 == existing_sha256 and cand_builddate <= existing_builddate:
+            if cand_builddate < existing_builddate:
+                print("::notice::Ignoring an older build of the same kernel version.")
+            elif cand_sha256 == existing_sha256 and cand_builddate <= existing_builddate:
                 print(f"::notice::Build verified: candidate SHA256 and build date match existing package in database ({existing_info.get('VERSION')}). No new build available. Skipping.")
                 is_new_build = False
             else:
@@ -423,7 +462,9 @@ def main():
         print(f"Successfully processed packages for {cand_base_ver}-{target_pkgrel}:")
         for out_file in os.listdir(args.output_dir):
             out_p = os.path.join(args.output_dir, out_file)
-            print(f"  {out_file} ({os.path.getsize(out_p)} bytes, sha256={hashlib.sha256(open(out_p, 'rb').read()).hexdigest()})")
+            with open(out_p, "rb") as output:
+                digest = hashlib.file_digest(output, "sha256").hexdigest()
+            print(f"  {out_file} ({os.path.getsize(out_p)} bytes, sha256={digest})")
 
         # Export kernel version to GITHUB_OUTPUT if available
         github_output = os.environ.get("GITHUB_OUTPUT")
