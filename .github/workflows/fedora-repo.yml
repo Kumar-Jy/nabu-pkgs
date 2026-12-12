@@ -1,0 +1,140 @@
+name: Fedora DNF Repository
+
+on:
+  workflow_dispatch:
+    inputs:
+      import_kernel:
+        type: boolean
+        default: true
+        description: "Import latest available linux-nabu .rpm from Kumar-Jy/linux"
+      kernel_version:
+        type: string
+        default: "7.3"
+        description: "Target kernel version ('7.3', '7.4', 'latest', etc.)"
+      clean_stale_assets:
+        type: boolean
+        default: true
+        description: "Remove release assets not rebuilt in this run"
+  push:
+    branches:
+      - fedora
+
+permissions:
+  contents: write
+
+jobs:
+  build-and-publish:
+    name: Build & Publish Fedora Repository
+    runs-on: ubuntu-24.04-arm
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Install Host Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y curl python3 jq createrepo-c podman unzip
+
+      - name: Create Repo Staging Directory
+        run: mkdir -p rpm-repo
+
+      - name: Import Kernel RPM Packages
+        if: github.event_name == 'push' || inputs.import_kernel
+        id: import_kernel
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x .github/scripts/*.py
+          version_filter="${{ github.event.inputs.kernel_version || '7.3' }}"
+          branch_arg=""
+          case "$version_filter" in
+            7.3*) branch_arg="nabu/7.3.y" ;;
+            7.4*) branch_arg="nabu/7.4.y" ;;
+          esac
+          python3 .github/scripts/import-kernel-rpm.py \
+            --repo "Kumar-Jy/linux" \
+            --branch "$branch_arg" \
+            --pkgver "$version_filter" \
+            --output-dir rpm-repo || echo "Kernel import failed or not found, continuing."
+
+      - name: Reuse Published Kernel Packages
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if compgen -G "rpm-repo/kernel-*.rpm" >/dev/null || compgen -G "rpm-repo/linux-*.rpm" >/dev/null; then
+            echo "Kernel RPMs already staged"
+            exit 0
+          fi
+          echo "::warning::No kernel imported; reusing published kernel RPMs if available"
+          gh release download fedora \
+            --repo "${{ github.repository }}" \
+            --pattern '*.rpm' \
+            --dir rpm-repo \
+            --clobber \
+            || echo "::warning::No published kernel RPMs to reuse"
+
+      - name: Build Device RPM Packages
+        run: |
+          chmod +x .github/scripts/*.sh .github/scripts/*.py 2>/dev/null || true
+          podman run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            registry.fedoraproject.org/fedora:latest \
+            bash -c '
+              dnf install -y rpm-build rpmdevtools gcc gcc-c++ meson ninja-build pkgconf \
+                git curl python3-devel || exit 1
+              bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
+            '
+
+      - name: Generate DNF Metadata
+        run: |
+          bash ./.github/scripts/generate-rpm-repo.sh "$PWD/rpm-repo"
+
+      - name: Publish to GitHub Release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="fedora"
+          REPO="${{ github.repository }}"
+          TITLE="Xiaomi Pad 5 Fedora DNF Repository"
+
+          cat > release-notes.md << 'EOF'
+          # Fedora DNF Repository for Xiaomi Pad 5 (nabu)
+
+          ## How to Add This Repository to Fedora
+
+          Create `/etc/yum.repos.d/nabu.repo`:
+
+          ```ini
+          [nabu]
+          name=Xiaomi Pad 5 (nabu) Fedora Repository
+          baseurl=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/fedora/
+          enabled=1
+          gpgcheck=0
+          ```
+          EOF
+
+          if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release create "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release-notes.md
+          else
+            gh release edit "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release-notes.md
+          fi
+
+          if [ "${{ github.event.inputs.clean_stale_assets || 'true' }}" = "true" ]; then
+            echo "Cleaning stale release assets..."
+            for asset in $(gh release view "$TAG" --repo "$REPO" --json assets --jq '.assets[].name'); do
+              if [ ! -f "rpm-repo/$asset" ]; then
+                gh release delete-asset "$TAG" "$asset" --repo "$REPO" -y || true
+              fi
+            done
+          fi
+
+          # Upload RPMs and flattened repodata files
+          for f in rpm-repo/*.rpm; do
+            [ -f "$f" ] || continue
+            gh release upload "$TAG" "$f" --repo "$REPO" --clobber
+          done
+          if [ -d rpm-repo/repodata ]; then
+            tar -czf repodata.tar.gz -C rpm-repo repodata
+            gh release upload "$TAG" repodata.tar.gz --repo "$REPO" --clobber
+          fi
