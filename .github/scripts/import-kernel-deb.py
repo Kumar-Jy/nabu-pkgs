@@ -176,11 +176,16 @@ def download_candidate(cand, dest_zip, branch="", repo="Kumar-Jy/linux"):
             cmd = ["gh", "run", "download", run_id, "--repo", repo, "--name", art_name, "--dir", tmp_dir]
             res = subprocess.run(cmd, capture_output=True, text=True)
             if res.returncode == 0:
-                for f in os.listdir(tmp_dir):
-                    if f.endswith(".zip") and f != os.path.basename(dest_zip):
-                        shutil.move(os.path.join(tmp_dir, f), dest_zip)
-                        downloaded = True
-                        break
+                files = os.listdir(tmp_dir)
+                zips = [f for f in files if f.endswith(".zip") and f != os.path.basename(dest_zip)]
+                if zips:
+                    shutil.move(os.path.join(tmp_dir, zips[0]), dest_zip)
+                    downloaded = True
+                else:
+                    for root, _, walk_files in os.walk(tmp_dir):
+                        if any(f.endswith(".deb") for f in walk_files):
+                            downloaded = True
+                            break
         except Exception as e:
             print(f"gh CLI download failed: {e}")
 
@@ -234,15 +239,25 @@ def main():
 
         print("Extracting kernel Debian packages...")
         extracted_debs = []
-        with zipfile.ZipFile(dest_zip) as zf:
-            for member in zf.namelist():
-                if member.endswith(".deb"):
-                    fname = os.path.basename(member)
-                    out_path = os.path.join(args.output_dir, fname)
-                    with zf.open(member) as src, open(out_path, "wb") as dst:
-                        shutil.copyfileobj(src, dst)
-                    extracted_debs.append(fname)
-                    print(f"  Extracted: {fname} ({os.path.getsize(out_path)} bytes)")
+        if os.path.exists(dest_zip):
+            with zipfile.ZipFile(dest_zip) as zf:
+                for member in zf.namelist():
+                    if member.endswith(".deb"):
+                        fname = os.path.basename(member)
+                        out_path = os.path.join(args.output_dir, fname)
+                        with zf.open(member) as src, open(out_path, "wb") as dst:
+                            shutil.copyfileobj(src, dst)
+                        extracted_debs.append(fname)
+                        print(f"  Extracted: {fname} ({os.path.getsize(out_path)} bytes)")
+        else:
+            for root, _, walk_files in os.walk(tmp_dir):
+                for fname in walk_files:
+                    if fname.endswith(".deb"):
+                        src_path = os.path.join(root, fname)
+                        out_path = os.path.join(args.output_dir, fname)
+                        shutil.copy2(src_path, out_path)
+                        extracted_debs.append(fname)
+                        print(f"  Copied: {fname} ({os.path.getsize(out_path)} bytes)")
 
         if not extracted_debs:
             print("ERROR: No .deb files found in downloaded archive", file=sys.stderr)

@@ -9,8 +9,8 @@ on:
         description: "Import latest available linux-nabu .deb from Kumar-Jy/linux"
       kernel_version:
         type: string
-        default: "latest"
-        description: "Target kernel version ('latest', '7.3', '7.2', etc.)"
+        default: "7.3"
+        description: "Target kernel version ('7.3', '7.4', 'latest', etc.)"
       clean_stale_assets:
         type: boolean
         default: true
@@ -52,9 +52,15 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x .github/scripts/*.py
-          version_filter="${{ github.event.inputs.kernel_version || 'latest' }}"
+          version_filter="${{ github.event.inputs.kernel_version || '7.3' }}"
+          branch_arg=""
+          case "$version_filter" in
+            7.3*) branch_arg="nabu/7.3.y" ;;
+            7.4*) branch_arg="nabu/7.4.y" ;;
+          esac
           python3 .github/scripts/import-kernel-deb.py \
             --repo "Kumar-Jy/linux" \
+            --branch "$branch_arg" \
             --pkgver "$version_filter" \
             --output-dir apt-repo || echo "Kernel import failed or not found, continuing."
 
