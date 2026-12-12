@@ -169,11 +169,13 @@ def download_candidate(cand, dest_dir, branch, repo="Kumar-Jy/linux"):
                 res = subprocess.run(cmd, capture_output=True, text=True)
                 if res.returncode == 0:
                     print("Downloaded artifact via gh CLI.")
-                    for f in os.listdir(dest_dir):
-                        if f.endswith(".zip"):
-                            zip_dest = os.path.join(dest_dir, f)
-                            downloaded = True
-                            break
+                    files = os.listdir(dest_dir)
+                    zips = [f for f in files if f.endswith(".zip")]
+                    if zips:
+                        zip_dest = os.path.join(dest_dir, zips[0])
+                        downloaded = True
+                    elif any(f.endswith((".pkg.tar.xz", ".pkg.tar.zst")) for f in files):
+                        downloaded = True
                 else:
                     print(f"gh CLI download failed: {res.stderr.strip()}")
             except Exception as e:
