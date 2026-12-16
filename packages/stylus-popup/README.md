@@ -1,7 +1,7 @@
 # stylus-popup
 
 Dynamic Island style status pill for the Xiaomi Pad 5 stylus. It reads the
-modified **IDTP9418** driver (`/dev/idtp9418`) that the `linux-nabu-618`
+modified **IDTP9418** driver (`/dev/idtp9418`) that the `linux-nabu`
 kernel ships, shows the pen's battery/charging state in a `wlr-layer-shell`
 overlay and pairs the pen over Bluetooth on attach. It also turns the pen's
 two side buttons into shell commands.

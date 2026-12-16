@@ -27,7 +27,7 @@ sudo pacman -Syu
 | Package | Install Command | What is this for? |
 | :--- | :--- | :--- |
 | **`sddm-nabu`** | `sudo pacman -S sddm-nabu` | Patched SDDM display manager for Xiaomi Pad 5. Fixes the black screen on "Switch User" after autologin by preventing VT 1 TTY allocation collision (`STRINGIFY` fix) and allowing session reuse for `sddm-autologin`. Provides and replaces upstream `sddm`. |
-| **`upower-nncc`** | `sudo pacman -S upower-nncc` | Patched UPower power management daemon for Xiaomi Pad 5. Corrects battery capacity, charging status, and power metrics from the PM8150B fuel gauge PMIC. Replaces upstream `upower`. |
+| **`wlogout`** | `sudo pacman -S wlogout` | Touch-friendly Wayland logout menu. |
 
 ---
 
@@ -58,6 +58,7 @@ sudo pacman -Syu
 | Package | Install Command | What is this for? |
 | :--- | :--- | :--- |
 | **`hexagonrpcd`** | `sudo pacman -S hexagonrpcd` | FastRPC reverse-listener service connecting Linux userspace to the Snapdragon SLPI (Sensor Low Power Island) filesystem. Required for hardware accelerometer, ambient light, and gyroscope sensors. |
+| **`libssc`** | `sudo pacman -S libssc` | Library and `ssccli` tool for exposing Qualcomm Snapdragon Sensor Core (SLPI / SSC) sensors over QRTR/QMI. |
 | **`iio-sensor-proxy`** | `sudo pacman -S iio-sensor-proxy` | Accelerometer, ambient light, and orientation sensor proxy with SSC discovery retry and D-Bus broadcast signal fixes for Snapdragon SLPI. |
 | **`qrtr`** | `sudo pacman -S qrtr` | Qualcomm IPC Router userspace routing daemon managing `AF_QIPCRTR` communication with modem and DSP coprocessors. |
 | **`rmtfs`** | `sudo pacman -S rmtfs` | Qualcomm Remote Filesystem daemon managing modem and DSP access to storage partition sectors and EFS calibration files. |
@@ -100,7 +101,13 @@ be installed together. RC packages do not replace stable during normal updates.
 | Package | Install Command | What is this for? |
 | :--- | :--- | :--- |
 | **`nabu-backup`** | `sudo pacman -S nabu-backup` | Standalone GUI and CLI backup & restore utility with local and cloud support (Google Drive, OneDrive, WebDAV via rclone), archive encryption, multi-backup selection, and pre-packaged restore previews. |
+| **`gtklock-virtkb-module`** | `sudo pacman -S gtklock-virtkb-module` | On-screen virtual keyboard module for gtklock on tablets. |
 | **`plasma-keyboard-full-layout`** | `sudo pacman -S plasma-keyboard-full-layout` | Full-size, two-page on-screen keyboard for Plasma Keyboard (en_US plus 30 other layouts, including full-size Thai `th_TH` and two Hindi layouts: phonetic `hi_IN` and InScript `hi_IN_inscript`) with function/navigation keys, working modifier chords (`Ctrl+V`, `Ctrl+Shift+V`, ...), and a globe key for language switching. Installs as an add-on into `/usr/local/share` with a patched keyboard binary, leaving the stock `plasma-keyboard` package untouched. |
+| **`oskb`** | `sudo pacman -S oskb` | Full-featured responsive on-screen touch keyboard for Linux / KDE Plasma with multilingual layouts, offline voice typing, and auto-popup. |
+| **`wvkbd`** | `sudo pacman -S wvkbd` | On-screen touch keyboard for wlroots / Wayland compositors (Hyprland, Sway). |
+| **`rofi`** | `sudo pacman -S rofi` | Window switcher, application launcher, and dmenu replacement with native Wayland support. |
+| **`nabu-boot-tools`** | `sudo pacman -S nabu-boot-tools` | Boot and UKI management tools for Xiaomi Pad 5 (nabu). |
+| **`nabu-kclean`** | `sudo pacman -S nabu-kclean` | Safe kernel backup and old-modules cleanup tool for Xiaomi Pad 5 (nabu). |
 | **`nabu-autobrightness`** | `sudo pacman -S nabu-autobrightness` | Ambient light sensor auto-brightness daemon for Xiaomi Pad 5. Uses a calibrated logarithmic curve with hysteresis to prevent screen flicker; includes a desktop toggle and launcher. |
 | **`stylus-popup`** | `sudo pacman -S stylus-popup` | Dynamic Island style pen status popup for the IDTP9418 dock: shows battery/charging and the detected pen generation, and maps the pen's side buttons to shell commands. |
 | **`camera-studio`** | `sudo pacman -S camera-studio` | GTK4/Libadwaita camera application featuring real-time tablet orientation tracking, VCM autofocus control (tap-to-focus, slider, presets), manual exposure and gain adjustment, color presets, and built-in photo gallery. |

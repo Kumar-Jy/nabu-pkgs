@@ -3,10 +3,6 @@ name: Arch pkgs
 on:
   workflow_dispatch:
     inputs:
-      build_upower_nncc:
-        type: boolean
-        default: true
-        description: Build upower-nncc
       build_bootc:
         type: boolean
         default: true
@@ -121,7 +117,6 @@ jobs:
         run: |
           if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             jq -n -c \
-              --argjson upower_nncc "${{ inputs.build_upower_nncc }}" \
               --argjson bootc "${{ inputs.build_bootc }}" \
               --argjson code "${{ inputs.build_code }}" \
               --argjson widevine "${{ inputs.build_widevine }}" \
@@ -146,8 +141,7 @@ jobs:
               --argjson stylus_popup "${{ inputs.build_stylus_popup }}" \
               --argjson virtual_keyboards "${{ inputs.build_virtual_keyboards }}" \
               --argjson rofi "${{ inputs.build_rofi }}" \
-              '[ if $upower_nncc then "upower-nncc" else empty end,
-                 if $bootc then "bootc" else empty end,
+              '[ if $bootc then "bootc" else empty end,
                  if $code then "code" else empty end,
                  if $widevine then "widevine" else empty end,
                  if ($kernel_tracks == "7.3" or $kernel_tracks == "both") then "linux-nabu-73" else empty end,
@@ -173,7 +167,7 @@ jobs:
                  if $virtual_keyboards then "wvkbd", "oskb", "plasma-keyboard-full-layout" else empty end,
                  if $rofi then "rofi" else empty end ]' > matrix.json
           else
-            echo '["upower-nncc","bootc","code","widevine","linux-nabu-73","nabu-pmac","nabu-tablet-mode","google-chrome","hexagonrpcd","iris-vaapi","evdi-dkms","displaylink","system-monitor","qrtr","rmtfs","tqftpserv","brave-bin","alsa-ucm-conf-xiaomi-nabu","linux-firmware-xiaomi-nabu","nabu-backup","nabu-autobrightness","camera-studio","camera-bridge","nabu-torch","sddm-nabu","wlogout","ffmpeg-iris","mpv-iris","vlc-nabu","nabu-boot-tools","nabu-kclean","iio-sensor-proxy","stylus-popup","plasma-keyboard-full-layout","wvkbd","oskb","rofi","pipewire","libcamera"]' > matrix.json
+            echo '["bootc","code","widevine","linux-nabu-73","nabu-pmac","nabu-tablet-mode","google-chrome","hexagonrpcd","iris-vaapi","evdi-dkms","displaylink","system-monitor","qrtr","rmtfs","tqftpserv","brave-bin","alsa-ucm-conf-xiaomi-nabu","linux-firmware-xiaomi-nabu","nabu-backup","nabu-autobrightness","camera-studio","camera-bridge","nabu-torch","sddm-nabu","wlogout","ffmpeg-iris","mpv-iris","vlc-nabu","nabu-boot-tools","nabu-kclean","iio-sensor-proxy","stylus-popup","plasma-keyboard-full-layout","wvkbd","oskb","rofi","pipewire","libcamera"]' > matrix.json
           fi
           pkg=$(cat matrix.json)
           echo "pkg=$pkg" >> "$GITHUB_OUTPUT"
@@ -229,10 +223,6 @@ jobs:
               ;;
             linux-nabu-rc)
               rev=$(git ls-remote https://github.com/Kumar-Jy/linux refs/heads/nabu/7.4.y | awk '{print $1}' | cut -c1-12)
-              sig="$pkg-$rev-$pkgver-$pkgrel"
-              ;;
-            upower-nncc)
-              rev=$(git ls-remote https://gitlab.freedesktop.org/upower/upower.git HEAD 2>/dev/null | awk '{print $1}' | cut -c1-12)
               sig="$pkg-$rev-$pkgver-$pkgrel"
               ;;
             google-chrome)

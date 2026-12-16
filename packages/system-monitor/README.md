@@ -58,11 +58,10 @@ Most Linux system monitors do not expose Adreno GPU clock/thermals, per-process 
 
 ## Installation
 
-### From Arch Linux Package (`nabu-pkgs` repository)
+### From the nabu pacman repository
 
 ```bash
-cd packages/system-monitor
-makepkg -si
+sudo pacman -S system-monitor
 ```
 
 ### CLI Symlinks Provided

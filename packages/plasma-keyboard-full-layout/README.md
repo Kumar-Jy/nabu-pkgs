@@ -95,7 +95,7 @@ tarball, so it is architecture specific (`arch=('aarch64')`).
 ```bash
 cd ~/plasma-keyboard-full-layout
 makepkg -f
-sudo pacman -U plasma-keyboard-full-layout-1.3.0-1-aarch64.pkg.tar.xz
+sudo pacman -U plasma-keyboard-full-layout-1.3.0-4-aarch64.pkg.tar.xz
 ```
 
 If you previously installed the binary or desktop file by hand, let pacman take
@@ -104,7 +104,7 @@ them over:
 ```bash
 sudo pacman -U --overwrite '/usr/local/bin/plasma-keyboard-nabu' \
                --overwrite '/usr/local/share/applications/org.kde.plasma.keyboard.nabu.desktop' \
-               plasma-keyboard-full-layout-1.3.0-1-aarch64.pkg.tar.xz
+               plasma-keyboard-full-layout-1.3.0-4-aarch64.pkg.tar.xz
 ```
 
 Then select the patched keyboard through KWin's `InputMethod` setting and make
@@ -124,7 +124,7 @@ fresh install.
 
 ```bash
 makepkg -f
-sudo pacman -U plasma-keyboard-full-layout-1.3.0-1-aarch64.pkg.tar.xz   # after bumping pkgrel
+sudo pacman -U plasma-keyboard-full-layout-1.3.0-4-aarch64.pkg.tar.xz   # after bumping pkgrel
 sudo pacman -Rns plasma-keyboard-full-layout
 ```
 
