@@ -1,6 +1,6 @@
-# Package Catalog (Ubuntu / Debian)
+# Package Catalog (Fedora)
 
-This document lists all packages available in the **`nabu-pkgs` Ubuntu repository**.
+This document lists all packages available in the **`nabu-pkgs` Fedora repository**.
 
 ---
 
@@ -8,9 +8,8 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`linux-image-*`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 (currently **7.3.9-0** with Iris VP9 11-DPB & close-UAF fixes, Waydroid legacy netfilter + binderfs support, Iris s2idle suspend teardown fix, cgroup v2 RT audio fix, Iris VAAPI decode fix, 120Hz display, quad CS35L41 speaker routing, and fast charging). |
-| **`linux-headers-*`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers matching the running kernel for building on-device DKMS modules (e.g. DisplayLink). |
-| **`linux-libc-dev`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Linux API headers for userspace development. |
+| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.9**). |
+| **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules. |
 
 ---
 
@@ -27,7 +26,6 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 | **`nabu-pmac`** | Derives a permanent, deterministic Wi-Fi MAC address from the SoC serial number to prevent random MAC changes across reboots. |
 | **`camera-studio`** | Full-fledged GTK4 / Libadwaita camera studio with real-time tablet orientation tracking, VCM autofocus control (tap-to-focus, slider, presets), manual exposure and gain adjustment, color presets, photo & video recording, and built-in photo gallery. |
 | **`camera-bridge`** | Zero-config V4L2 loopback bridge exposing the Nabu front and back cameras (`Nabu Front Camera` / `Nabu Back Camera`) to any V4L2/WebRTC app, with automatic camera switching, orientation handling, and login autostart. |
-| **`system-monitor`** | Universal hardware and system telemetry monitor (GTK4 / Libadwaita) with GPU (Adreno 640), CPU, RAM, charging power draw, and sensor metrics. |
 
 ---
 
@@ -50,14 +48,14 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 
 ## 🛠️ Installation Commands
 
-Once the repository is configured in `/etc/apt/sources.list.d/nabu.sources`:
+Once the repository is configured in `/etc/yum.repos.d/nabu.repo`:
 
 ```bash
-# Refresh index
-sudo apt update
+# Refresh package metadata
+sudo dnf makecache
 
-# Install all hardware support daemons
-sudo apt install -y \
+# Install all hardware support packages
+sudo dnf install -y \
   xiaomi-nabu-alsa \
   xiaomi-nabu-firmware \
   iris-vaapi \
@@ -68,5 +66,5 @@ sudo apt install -y \
   nabu-pmac
 
 # Upgrade installed kernel and system packages
-sudo apt upgrade
+sudo dnf upgrade
 ```

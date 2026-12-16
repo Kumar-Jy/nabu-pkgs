@@ -1,43 +1,40 @@
-# nabu-pkgs (Ubuntu Branch)
+# nabu-pkgs (Fedora Branch)
 
-Custom Ubuntu / Debian packages for the **Xiaomi Pad 5 (nabu)**, built and published as an **APT repository**.
+Custom Fedora RPM packages for the **Xiaomi Pad 5 (nabu)**, built and published as a **DNF repository**.
 
 > For the full package catalog and installation instructions, see [**`PACKAGES.md`**](PACKAGES.md).
 
 ---
 
-## 🚀 Adding the APT Repository
+## 🚀 Adding the DNF Repository
 
-To use this repository on your Xiaomi Pad 5 running Ubuntu (e.g. 26.04), create `/etc/apt/sources.list.d/nabu.sources`:
+To use this repository on your Xiaomi Pad 5 running Fedora, create `/etc/yum.repos.d/nabu.repo`:
 
-```deb822
-Types: deb
-URIs: https://github.com/Kumar-Jy/nabu-pkgs/releases/download/ubuntu/
-Suites: ./
-Trusted: yes
+```ini
+[nabu]
+name=Xiaomi Pad 5 (nabu) Fedora Repository
+baseurl=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/fedora/
+enabled=1
+gpgcheck=0
 ```
 
-Then update your package lists:
+Then refresh the package cache and install or upgrade:
 
 ```bash
-sudo apt update
-```
-
-To install or upgrade the custom kernel and hardware packages:
-
-```bash
-sudo apt install xiaomi-nabu-alsa xiaomi-nabu-firmware
-sudo apt upgrade
+sudo dnf makecache
+sudo dnf install xiaomi-nabu-alsa xiaomi-nabu-firmware
+sudo dnf upgrade
 ```
 
 ---
 
 ## 🛠 Repository Structure
 
-* **`.github/workflows/ubuntu-repo.yml`:** Automated workflow that builds device debs, imports kernels, generates APT metadata (`Packages.gz` and `Release`), and publishes to the `ubuntu` GitHub Release.
-* **`.github/scripts/import-kernel-deb.py`:** Automates importing Ubuntu kernel `.deb` archives from `Kumar-Jy/linux`.
-* **`.github/scripts/generate-apt-repo.sh`:** Builds standard Debian `Packages` and `Release` indexes with checksums.
-* **`packages/`:** Contains Debian packaging recipes for Xiaomi Pad 5 specific packages.
+* **`.github/workflows/fedora-repo.yml`:** Automated workflow that imports stable 7.3 kernel RPMs, builds device RPMs, generates DNF `repodata`, and publishes to the `fedora` GitHub Release.
+* **`.github/scripts/import-kernel-rpm.py`:** Imports Fedora kernel RPMs from `Kumar-Jy/linux` (`nabu/7.3.y`).
+* **`.github/scripts/build-rpm-packages.sh`:** Builds device RPMs from `packages/*/*.spec` or `build-rpm.sh`.
+* **`.github/scripts/generate-rpm-repo.sh`:** Generates DNF `repodata` metadata with `createrepo_c`.
+* **`packages/`:** Contains Fedora RPM packaging recipes for Xiaomi Pad 5 specific packages.
 
 ---
 

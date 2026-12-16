@@ -1,6 +1,6 @@
 # system-monitor
 
-A lightweight, universal hardware and system monitor built for Arch Linux and Linux devices, with dedicated support for the **Xiaomi Pad 5 (`nabu`)** as well as standard PCs, laptops, and ARM single-board computers.
+A lightweight, universal hardware and system monitor built for Linux devices, with dedicated support for the **Xiaomi Pad 5 (`nabu`)** as well as standard PCs, laptops, and ARM single-board computers.
 
 Most Linux system monitors do not expose Adreno GPU clock/thermals, per-process DRM GPU render loads, Qualcomm PMIC thermals, battery charge rate in Watts, or big.LITTLE core metrics. This tool hooks directly into kernel `devfreq`, DRM `fdinfo`, `power_supply`, and hardware thermal zones to give you real-time hardware telemetry without CPU overhead.
 
@@ -58,12 +58,7 @@ Most Linux system monitors do not expose Adreno GPU clock/thermals, per-process 
 
 ## Installation
 
-### From Arch Linux Package (`nabu-pkgs` repository)
-
-```bash
-cd packages/system-monitor
-makepkg -si
-```
+`system-monitor` is not currently packaged as a Fedora RPM. It is available from the Arch and Ubuntu `nabu-pkgs` repositories; this directory retains the Debian recipe.
 
 ### CLI Symlinks Provided
 
