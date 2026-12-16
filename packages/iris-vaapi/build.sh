@@ -31,9 +31,9 @@ _iris_pin="b0ef8f7512321d36d52e4a1a52fd3eb0eec9a107"
 curl -sSL "https://github.com/CFM880/iris-vaapi/archive/${_iris_pin}.tar.gz" | tar -xz -C "$SRC_DIR" --strip-components=1
 
 cd "$SRC_DIR"
-if [ -f "$SCRIPT_DIR/0001-vaapi-support-vaAcquireBufferHandle-and-default-expo.patch" ]; then
-    patch -p1 -i "$SCRIPT_DIR/0001-vaapi-support-vaAcquireBufferHandle-and-default-expo.patch"
-fi
+for p in "$SCRIPT_DIR"/00*.patch; do
+    [ -f "$p" ] && patch -p1 -i "$p"
+done
 
 make CC=gcc DRIVERDIR=/usr/lib/aarch64-linux-gnu/dri
 

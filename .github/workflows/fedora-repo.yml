@@ -74,9 +74,10 @@ jobs:
             -w /work \
             registry.fedoraproject.org/fedora:latest \
             bash -c '
-              dnf install -y rpm-build rpmdevtools gcc gcc-c++ meson ninja-build pkgconf \
+              dnf install -y rpm-build rpmdevtools gcc gcc-c++ make patch meson ninja-build pkgconf \
                 git curl python3-devel glib2-devel libqmi-devel libqrtr-glib-devel \
                 protobuf-c-devel protobuf-c-compiler libgudev1-devel polkit-devel \
+                libva-devel libdrm-devel vulkan-headers \
                 systemd-devel systemd-rpm-macros tar xz || exit 1
               bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
             '
