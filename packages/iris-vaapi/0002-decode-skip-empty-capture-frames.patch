@@ -1,0 +1,23 @@
+From: Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+Subject: [PATCH] decode: skip empty CAPTURE frames in assign_frame()
+
+Firmware on SM8150 can return an empty (bytesused=0, timestamp=0) CAPTURE
+buffer during VP9 decode.  The flush path already skips !frame.bytesused,
+whereas assign_frame() rejected timestamp < 1s with -EIO and aborted
+vaEndPicture().  Requeue and skip empty CAPTURE buffers before checking
+the timestamp.
+
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -1583,6 +1583,11 @@ assign_frame(struct vpu_decode_ctx *ctx, const struct vpu_decoded_frame *frame)
+ 	VASurfaceID id;
+ 	uint64_t generation;
+ 	struct vpu_surface *s;
+ 
++	if (!frame->bytesused) {
++		vpu_platform_session_requeue_index(ctx->session, frame->index);
++		return 0;
++	}
++
+ 	if (frame->bytesused && ctx->stats_enabled)
+ 		ctx->stats_capture_frames++;
