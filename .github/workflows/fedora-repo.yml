@@ -7,10 +7,6 @@ on:
         type: boolean
         default: true
         description: "Import latest available linux-nabu .rpm from Kumar-Jy/linux"
-      kernel_version:
-        type: string
-        default: "7.3"
-        description: "Target kernel version ('7.3', '7.4', 'latest', etc.)"
       clean_stale_assets:
         type: boolean
         default: true
@@ -45,16 +41,13 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x .github/scripts/*.py
-          version_filter="${{ github.event.inputs.kernel_version || '7.3' }}"
-          branch_arg=""
-          case "$version_filter" in
-            7.3*) branch_arg="nabu/7.3.y" ;;
-            7.4*) branch_arg="nabu/7.4.y" ;;
-          esac
+          # Stable track only. RPM kernel packages share a single name
+          # ("kernel"), so a 7.4 RC in this repository would upgrade every
+          # Fedora user onto an RC kernel. The RC track is arch-only.
           python3 .github/scripts/import-kernel-rpm.py \
             --repo "Kumar-Jy/linux" \
-            --branch "$branch_arg" \
-            --pkgver "$version_filter" \
+            --branch "nabu/7.3.y" \
+            --pkgver "7.3" \
             --output-dir rpm-repo || echo "Kernel import failed or not found, continuing."
 
       - name: Reuse Published Kernel Packages
