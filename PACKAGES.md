@@ -45,6 +45,15 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 | Package | Description |
 | :--- | :--- |
 | **`iris-vaapi`** | Qualcomm SM8150 Iris VPU VA-API hardware video decode driver with out-of-the-box hardware acceleration configuration for Google Chrome, Brave, and Mozilla Firefox (supports H.264, VP9, and HEVC codecs). |
+| **`ffmpeg-iris`** | IRIS-patched FFmpeg 8.0.1 build with v4l2-mem2mem and DRM-Prime P010 10-bit decode support. |
+| **`mpv-iris`** | mpv launcher wired to the IRIS-patched FFmpeg tree. |
+
+### Browsers
+
+| Package | Description |
+| :--- | :--- |
+| **`google-chrome-stable`** | Official Google Chrome arm64 build with hardware-accelerated video via `iris-vaapi`. |
+| **`brave-bin`** | Prebuilt Brave arm64 release with hardware-accelerated video via `iris-vaapi`. |
 
 ---
 
