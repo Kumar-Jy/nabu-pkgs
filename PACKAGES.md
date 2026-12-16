@@ -8,7 +8,7 @@ This document lists all packages available in the **`nabu-pkgs` Ubuntu repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`linux-image-*`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 (currently **7.3.7-0** with Iris s2idle suspend teardown fix, cgroup v2 RT audio fix, Iris VAAPI decode fix, Iris VP9/H.264/HEVC hardware video decode up to 135 fps, 120Hz display, quad CS35L41 speaker routing, and fast charging). |
+| **`linux-image-*`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 (currently **7.3.9-0** with Iris VP9 11-DPB & close-UAF fixes, Waydroid legacy netfilter + binderfs support, Iris s2idle suspend teardown fix, cgroup v2 RT audio fix, Iris VAAPI decode fix, 120Hz display, quad CS35L41 speaker routing, and fast charging). |
 | **`linux-headers-*`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers matching the running kernel for building on-device DKMS modules (e.g. DisplayLink). |
 | **`linux-libc-dev`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Linux API headers for userspace development. |
 
