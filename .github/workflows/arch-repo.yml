@@ -1,5 +1,9 @@
 name: Arch pkgs
 
+concurrency:
+  group: arch-repo-release
+  cancel-in-progress: false
+
 on:
   workflow_dispatch:
     inputs:
@@ -216,6 +220,7 @@ jobs:
           pkg="${{ matrix.pkg }}"
           pkgver=$(grep -m1 '^pkgver=' "packages/$pkg/PKGBUILD" | sed 's/.*=//' | tr -d '"')
           pkgrel=$(grep -m1 '^pkgrel=' "packages/$pkg/PKGBUILD" | sed 's/.*=//' | tr -d '"')
+          shasum=$(find "packages/$pkg" -type f -exec sha256sum {} + | sort | sha256sum | awk '{print $1}' | cut -c1-12)
           case "$pkg" in
             linux-nabu-73)
               rev=$(git ls-remote https://github.com/Kumar-Jy/linux refs/heads/nabu/7.3.y 2>/dev/null | awk '{print $1}' | cut -c1-12)
@@ -227,17 +232,16 @@ jobs:
               ;;
             google-chrome)
               ver=$(curl -sL "https://dl.google.com/linux/chrome/deb/dists/stable/main/binary-arm64/Packages" 2>/dev/null | awk '/^Package: google-chrome-stable$/ {p=1; next} p && /^Version:/ {print $2; exit}' | cut -d '-' -f1)
-              sig="$pkg-${ver:-$pkgver}-$pkgrel"
+              sig="$pkg-${ver:-$pkgver}-$pkgrel-$shasum"
               ;;
             code)
               ver=$(curl -s "https://update.code.visualstudio.com/api/update/linux-arm64/stable/0000000000000000000000000000000000000000" 2>/dev/null | sed -n 's/.*"productVersion":"\([^"]*\)".*/\1/p')
-              sig="$pkg-${ver:-$pkgver}-$pkgrel"
+              sig="$pkg-${ver:-$pkgver}-$pkgrel-$shasum"
               ;;
             nabu-pmac)
-              sig="$pkg-$pkgver-$pkgrel"
+              sig="$pkg-$pkgver-$pkgrel-$shasum"
               ;;
             nabu-backup|nabu-autobrightness|nabu-tablet-mode|linux-firmware-xiaomi-nabu|nabu-torch|camera-bridge|sddm-nabu|wlogout|ffmpeg-iris|mpv-iris|nabu-boot-tools|nabu-kclean|iio-sensor-proxy|wvkbd|oskb|plasma-keyboard-full-layout|rofi|pipewire|libcamera)
-              shasum=$(find "packages/$pkg" -type f -exec sha256sum {} + | sort | sha256sum | awk '{print $1}' | cut -c1-12)
               sig="$pkg-$pkgver-$pkgrel-$shasum"
               ;;
             *)
