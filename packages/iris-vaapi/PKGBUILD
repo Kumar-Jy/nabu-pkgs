@@ -3,13 +3,14 @@
 
 pkgname=iris-vaapi
 pkgver=0.2.0
-pkgrel=4
+pkgrel=5
 pkgdesc="VA-API driver for the Qualcomm SM8150 Iris1 decoder"
 arch=('aarch64')
 url="https://github.com/CFM880/iris-vaapi"
 license=('GPL-2.0-or-later')
-depends=('libva' 'libdrm')
-makedepends=('gcc' 'make' 'pkg-config' 'vulkan-headers' 'libva' 'libdrm')
+depends=('libva' 'libdrm' 'vulkan-icd-loader')
+optdepends=('vulkan-freedreno: Turnip Vulkan ICD for VPU_VULKAN_COPY')
+makedepends=('gcc' 'make' 'pkg-config' 'vulkan-headers' 'vulkan-icd-loader' 'libva' 'libdrm')
 # Pin to the exact commit that recorded the full Fluster suite passing with
 # stock FFmpeg (b0ef8f75, 2026-09-14). Rolling main.tar.gz moves daily and
 # ships untested decoders after that point.
@@ -33,7 +34,9 @@ prepare() {
 
 build() {
   cd "$srcdir/iris-vaapi-${_iris_pin}"
+  pkg-config --exists vulkan || { echo "vulkan.pc missing (install vulkan-icd-loader)" >&2; exit 1; }
   make DRIVERDIR=/usr/lib/dri
+  readelf -d build/vpu_drv_video.so | grep -q 'libvulkan\.so' || { echo "driver built without Vulkan" >&2; exit 1; }
 }
 
 package() {

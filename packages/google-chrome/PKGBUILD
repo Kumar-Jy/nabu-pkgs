@@ -1,7 +1,7 @@
 # Maintainer: Kumar-Jy
 
 pkgname=google-chrome
-pkgver=158.0.8127.88
+pkgver=159.0.8154.112
 pkgrel=2
 pkgdesc="The popular web browser by Google (Stable Channel)"
 arch=('aarch64')
@@ -50,20 +50,23 @@ package() {
   # Convenience alias so `chrome` works from the terminal
   ln -s google-chrome-stable "${pkgdir}/usr/bin/chrome"
 
-  # Prefer Wayland (Ozone) and enable VA-API hardware video decode via the
-  # Qualcomm SM8150 iris driver.  Without these the GPU process always falls
-  # back to the FFmpeg software decoder.  WebRtcPipeWireCamera is still hidden
-  # in Chrome 158, so enable it explicitly for libcamera camera access.
-  sed -i 's|^Exec=/usr/bin/google-chrome-stable|Exec=/usr/bin/google-chrome-stable --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera --disable-features=Vulkan|' \
-    "${pkgdir}/usr/share/applications/google-chrome.desktop" \
-    "${pkgdir}/usr/share/applications/com.google.Chrome.desktop"
-
-  sed -i 's|exec -a "\$0" "\$HERE/chrome" "\$@"|exec -a "\$0" "\$HERE/chrome" --ozone-platform-hint=auto --ignore-gpu-blocklist --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera --disable-features=Vulkan "\$@"|' \
-    "${pkgdir}/opt/google/chrome/google-chrome"
+  # Keep Google's own wrapper and desktop entries untouched; put the flags in
+  # the /usr/bin entry point that both the desktop files and CLI invoke.
+  [ -x "${pkgdir}/opt/google/chrome/google-chrome" ] || exit 1
+  [ -L "${pkgdir}/usr/bin/google-chrome-stable" ] || exit 1
+  rm -f "${pkgdir}/usr/bin/google-chrome-stable"
+  install -Dm755 /dev/stdin "${pkgdir}/usr/bin/google-chrome-stable" <<'EOF'
+#!/bin/sh
+exec /opt/google/chrome/google-chrome \
+  --ozone-platform-hint=auto --ignore-gpu-blocklist \
+  --enable-features=VaapiVideoDecoder,VaapiVideoEncoder,VaapiIgnoreDriverChecks,PlatformHEVCDecoderSupport,WebRtcPipeWireCamera \
+  --disable-features=Vulkan "$@"
+EOF
 
   # libva cannot auto-detect a DRM driver on Qualcomm SoCs, so select the iris
   # VA-API driver explicitly for all user processes (systemd environment.d).
   install -Dm644 /dev/stdin "${pkgdir}/usr/lib/environment.d/google-chrome-iris.conf" <<'EOF'
 LIBVA_DRIVER_NAME=iris
+VPU_VULKAN_COPY=1
 EOF
 }
