@@ -8,8 +8,8 @@ pkgdesc='Library for exposing Qualcomm Sensor Core sensors to Linux'
 arch=('aarch64')
 url='https://libssc.dylanvanassche.be/'
 license=('GPL-3.0-or-later')
-depends=('glib2' 'libqmi' 'protobuf-c')
-makedepends=('git' 'meson' 'ninja' 'gobject-introspection')
+depends=('glib2' 'libqmi' 'libqrtr-glib' 'protobuf-c')
+makedepends=('git' 'meson' 'ninja' 'gobject-introspection' 'protobuf')
 source=("git+https://codeberg.org/DylanVanAssche/libssc.git#tag=v${pkgver}"
         "0001-report-handler-lifecycle-fixes.patch"
         "0002-rotation-vector-gravity.patch")
@@ -19,13 +19,14 @@ sha256sums=('SKIP'
 
 prepare() {
   cd "$srcdir/libssc"
+  sed -i "/subdir('mocking')/d; /subdir('tests')/d" meson.build
   patch -p1 -i "$srcdir/0001-report-handler-lifecycle-fixes.patch"
   patch -p1 -i "$srcdir/0002-rotation-vector-gravity.patch"
 }
 
 build() {
   cd "$srcdir/libssc"
-  meson setup --prefix=/usr --libdir=/usr/lib build
+  meson setup --prefix=/usr --libdir=/usr/lib --buildtype=release build
   ninja -C build
 }
 

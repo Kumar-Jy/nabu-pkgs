@@ -14,7 +14,7 @@ depends=(glib2
          glibc
          libgcc
          libgudev
-         'libssc>=0.4.4-3'
+         libssc
          polkit)
 makedepends=(git
              meson
