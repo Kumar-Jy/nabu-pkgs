@@ -1,0 +1,443 @@
+diff --git a/Makefile b/Makefile
+index d6577ac..b8cc6fd 100644
+--- a/Makefile
++++ b/Makefile
+@@ -21,7 +21,8 @@ CODEC_CORE_OBJ = $(BUILD)/codec.o
+ H264_CODEC_OBJ = $(BUILD)/h264_codec.o
+ HEVC_CODEC_OBJ = $(BUILD)/hevc_codec.o
+ VP9_CODEC_OBJ = $(BUILD)/vp9_codec.o
+-CODEC_OBJS = $(CODEC_CORE_OBJ) $(H264_CODEC_OBJ) $(HEVC_CODEC_OBJ) $(VP9_CODEC_OBJ)
++VP8_CODEC_OBJ = $(BUILD)/vp8_codec.o
++CODEC_OBJS = $(CODEC_CORE_OBJ) $(H264_CODEC_OBJ) $(HEVC_CODEC_OBJ) $(VP9_CODEC_OBJ) $(VP8_CODEC_OBJ)
+ H264_OBJ = $(BUILD)/h264_params.o
+ HEVC_OBJ = $(BUILD)/hevc_params.o
+ HEVC_REWRITE_OBJ = $(BUILD)/hevc_slice_rewrite.o
+@@ -93,6 +94,10 @@ $(VP9_CODEC_OBJ): src/codec/vp9/vp9_codec.c src/codec/codec.h src/codec/codec_in
+ 	@mkdir -p $(BUILD)
+ 	$(CC) $(CFLAGS) -g -fPIC $(CPPFLAGS) -Isrc -c -o $@ src/codec/vp9/vp9_codec.c
+ 
++$(VP8_CODEC_OBJ): src/codec/vp8/vp8_codec.c src/codec/codec.h src/codec/codec_internal.h
++	@mkdir -p $(BUILD)
++	$(CC) $(CFLAGS) -g -fPIC $(CPPFLAGS) -Isrc -c -o $@ src/codec/vp8/vp8_codec.c
++
+ $(VK_COPY_OBJ): src/vk_copy.c src/vk_copy.h
+ 	@mkdir -p $(BUILD)
+ 	$(CC) $(CFLAGS) -g -fPIC $(CPPFLAGS) -Isrc -c -o $@ src/vk_copy.c
+diff --git a/src/codec/codec.c b/src/codec/codec.c
+index 8572d60..ac4ad88 100644
+--- a/src/codec/codec.c
++++ b/src/codec/codec.c
+@@ -16,6 +16,7 @@ static const struct vpu_codec_ops *const codecs[] = {
+ 	&vpu_h264_codec_ops,
+ 	&vpu_hevc_codec_ops,
+ 	&vpu_vp9_codec_ops,
++	&vpu_vp8_codec_ops,
+ };
+ 
+ static const VAProfile codec_profiles[] = {
+@@ -26,6 +27,7 @@ static const VAProfile codec_profiles[] = {
+ 	VAProfileHEVCMain10,
+ 	VAProfileVP9Profile0,
+ 	VAProfileVP9Profile2,
++	VAProfileVP8Version0_3,
+ };
+ 
+ static const struct vpu_codec_ops *find_codec(VAProfile profile)
+diff --git a/src/codec/codec_internal.h b/src/codec/codec_internal.h
+index 1c8d802..7e4c5be 100644
+--- a/src/codec/codec_internal.h
++++ b/src/codec/codec_internal.h
+@@ -37,6 +37,7 @@ struct vpu_codec_ops {
+ extern const struct vpu_codec_ops vpu_h264_codec_ops;
+ extern const struct vpu_codec_ops vpu_hevc_codec_ops;
+ extern const struct vpu_codec_ops vpu_vp9_codec_ops;
++extern const struct vpu_codec_ops vpu_vp8_codec_ops;
+ 
+ int vpu_codec_has_start_code(const uint8_t *data, size_t size);
+ int vpu_codec_append(uint8_t **buffer, size_t *length, size_t *capacity,
+diff --git a/src/codec/types.h b/src/codec/types.h
+index 0ee1596..d636770 100644
+--- a/src/codec/types.h
++++ b/src/codec/types.h
+@@ -10,6 +10,7 @@ enum vpu_codec_id {
+ 	VPU_CODEC_H264,
+ 	VPU_CODEC_HEVC,
+ 	VPU_CODEC_VP9,
++	VPU_CODEC_VP8,
+ };
+ 
+ /* Standard linear image FOURCC values, independent of any platform API. */
+diff --git a/src/codec/vp8/vp8_codec.c b/src/codec/vp8/vp8_codec.c
+new file mode 100644
+index 0000000..99032f2
+--- /dev/null
++++ b/src/codec/vp8/vp8_codec.c
+@@ -0,0 +1,236 @@
++// SPDX-License-Identifier: GPL-2.0-or-later
++/* VP8 VA-buffer assembly adapted from CerteKim/iris-vaapi-sc8180. */
++
++#include <errno.h>
++#include <stdbool.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "codec/codec_internal.h"
++
++struct vp8_codec {
++	uint8_t *slice_data;
++	size_t slice_length;
++	size_t slice_capacity;
++	uint8_t *au_data;
++	size_t au_length;
++	size_t au_capacity;
++	VAPictureParameterBufferVP8 pic;
++	VASliceParameterBufferVP8 slice;
++	bool has_pic;
++	bool has_slice;
++};
++
++static int vp8_supports_profile(VAProfile profile)
++{
++	return profile == VAProfileVP8Version0_3;
++}
++
++static enum vpu_pixel_format vp8_pixel_format(VAProfile profile)
++{
++	return VPU_PIXEL_FORMAT_NV12;
++}
++
++static void *vp8_create(VAProfile profile, unsigned int width,
++			unsigned int height)
++{
++	return calloc(1, sizeof(struct vp8_codec));
++}
++
++static void vp8_destroy(void *private)
++{
++	struct vp8_codec *codec = private;
++
++	free(codec->slice_data);
++	free(codec->au_data);
++	free(codec);
++}
++
++static void vp8_reconfigure(void *private, unsigned int width,
++			    unsigned int height)
++{
++}
++
++static void vp8_reset_session(void *private)
++{
++}
++
++static void vp8_begin_picture(void *private)
++{
++	struct vp8_codec *codec = private;
++
++	codec->slice_length = 0;
++	codec->au_length = 0;
++	codec->has_pic = false;
++	codec->has_slice = false;
++}
++
++static void vp8_finish_picture(void *private)
++{
++	vp8_begin_picture(private);
++}
++
++static int vp8_render(void *private, VABufferType type, const void *data,
++		      size_t size, unsigned int elements)
++{
++	struct vp8_codec *codec = private;
++
++	if (type == VAPictureParameterBufferType) {
++		if (!data || size < sizeof(codec->pic))
++			return -EINVAL;
++		memcpy(&codec->pic, data, sizeof(codec->pic));
++		codec->has_pic = true;
++		return 0;
++	}
++	if (type == VASliceParameterBufferType) {
++		if (!data || size < sizeof(codec->slice))
++			return -EINVAL;
++		memcpy(&codec->slice, data, sizeof(codec->slice));
++		codec->has_slice = true;
++		return 0;
++	}
++	if (type != VASliceDataBufferType)
++		return 0;
++	return vpu_codec_append(&codec->slice_data, &codec->slice_length,
++		&codec->slice_capacity, data, size, 0);
++}
++
++static int vp8_has_uncompressed_header(const uint8_t *data, size_t len,
++				       unsigned int key_frame)
++{
++	if (len < (key_frame ? 3u : 10u))
++		return 0;
++	if ((data[0] & 1u) != (key_frame & 1u))
++		return 0;
++	if (!key_frame &&
++	    (data[3] != 0x9du || data[4] != 0x01u || data[5] != 0x2au))
++		return 0;
++	return 1;
++}
++
++static int vp8_build_access_unit(void *private,
++				 struct vpu_codec_access_unit *unit)
++{
++	struct vp8_codec *codec = private;
++	unsigned int key_frame, header_len;
++	uint32_t first_part_size = 0;
++	const uint8_t *payload;
++	size_t payload_len;
++	uint8_t hdr[10];
++	uint32_t tag;
++	int ret;
++
++	if (!codec->slice_length)
++		return -EINVAL;
++
++	/* Raw-frame passthrough when no VA picture/slice parameters are present
++	 * (e.g. unit tests) or when the client kept the uncompressed chunk at
++	 * offset 0 and pointed slice_data_offset past it (Chrome). */
++	if (!codec->has_pic || !codec->has_slice) {
++		int key;
++
++		if (codec->slice_length < 3)
++			return -EINVAL;
++		key = (codec->slice_data[0] & 1u) == 0;
++		if (key && !vp8_has_uncompressed_header(codec->slice_data,
++							codec->slice_length, 0))
++			return -EINVAL;
++		unit->data = codec->slice_data;
++		unit->size = codec->slice_length;
++		unit->random_access = key;
++		return 0;
++	}
++
++	key_frame = codec->pic.pic_fields.bits.key_frame & 1u;
++	header_len = key_frame ? 3u : 10u;
++
++	if (codec->slice.slice_data_offset >= header_len &&
++	    vp8_has_uncompressed_header(codec->slice_data, codec->slice_length,
++					key_frame)) {
++		unit->data = codec->slice_data;
++		unit->size = codec->slice_length;
++		unit->random_access = key_frame == 0;
++		return 0;
++	}
++
++	/* FFmpeg's vaapi_vp8 strips the 3-byte/10-byte uncompressed data chunk
++	 * before creating VASliceDataBufferType (slice_data_offset == 0).
++	 * Reconstruct the exact RFC 6386 §9.1 frame tag (and keyframe header)
++	 * from VAPictureParameterBufferVP8 + VASliceParameterBufferVP8. */
++	if (codec->slice.slice_data_offset > codec->slice_length)
++		return -EINVAL;
++	payload = codec->slice_data + codec->slice.slice_data_offset;
++	payload_len = codec->slice_length - codec->slice.slice_data_offset;
++	if (codec->slice.slice_data_size && codec->slice.slice_data_size < payload_len)
++		payload_len = codec->slice.slice_data_size;
++	if (!payload_len)
++		return -EINVAL;
++
++	if (codec->slice.num_of_partitions >= 2 && codec->slice.num_of_partitions <= 9) {
++		uint64_t tail = (uint64_t)(codec->slice.num_of_partitions - 2u) * 3u;
++
++		for (unsigned int i = 1; i < codec->slice.num_of_partitions; i++)
++			tail += codec->slice.partition_size[i];
++		if (tail < payload_len)
++			first_part_size = (uint32_t)(payload_len - tail);
++	}
++	if (!first_part_size)
++		first_part_size = codec->slice.partition_size[0] +
++				  ((codec->slice.macroblock_offset + 7u) >> 3);
++	if (!first_part_size || first_part_size > 0x7ffffu ||
++	    first_part_size > payload_len)
++		return -EINVAL;
++
++	/* VA-API omits show_frame from VAPictureParameterBufferVP8; setting
++	 * show_frame=1 does not alter VP8 decoding or DPB refresh, and keeps
++	 * stateful VPU output 1:1 with submitted VA pictures. */
++	tag = key_frame |
++	      ((codec->pic.pic_fields.bits.version & 7u) << 1) |
++	      (1u << 4) |
++	      ((first_part_size & 0x7ffffu) << 5);
++	hdr[0] = (uint8_t)(tag & 0xffu);
++	hdr[1] = (uint8_t)((tag >> 8) & 0xffu);
++	hdr[2] = (uint8_t)((tag >> 16) & 0xffu);
++	if (!key_frame) {
++		if (!codec->pic.frame_width || !codec->pic.frame_height ||
++		    codec->pic.frame_width > 0x3fffu ||
++		    codec->pic.frame_height > 0x3fffu)
++			return -EINVAL;
++		hdr[3] = 0x9du;
++		hdr[4] = 0x01u;
++		hdr[5] = 0x2au;
++		hdr[6] = (uint8_t)(codec->pic.frame_width & 0xffu);
++		hdr[7] = (uint8_t)((codec->pic.frame_width >> 8) & 0x3fu);
++		hdr[8] = (uint8_t)(codec->pic.frame_height & 0xffu);
++		hdr[9] = (uint8_t)((codec->pic.frame_height >> 8) & 0x3fu);
++	}
++
++	codec->au_length = 0;
++	ret = vpu_codec_append(&codec->au_data, &codec->au_length,
++			       &codec->au_capacity, hdr, header_len, 0);
++	if (ret)
++		return ret;
++	ret = vpu_codec_append(&codec->au_data, &codec->au_length,
++			       &codec->au_capacity, payload, payload_len, 0);
++	if (ret)
++		return ret;
++	unit->data = codec->au_data;
++	unit->size = codec->au_length;
++	unit->random_access = key_frame == 0;
++	return 0;
++}
++
++const struct vpu_codec_ops vpu_vp8_codec_ops = {
++	.name = "vp8",
++	.supports_profile = vp8_supports_profile,
++	.id = VPU_CODEC_VP8,
++	.pixel_format = vp8_pixel_format,
++	.create = vp8_create,
++	.destroy = vp8_destroy,
++	.reconfigure = vp8_reconfigure,
++	.reset_session = vp8_reset_session,
++	.begin_picture = vp8_begin_picture,
++	.finish_picture = vp8_finish_picture,
++	.render = vp8_render,
++	.build_access_unit = vp8_build_access_unit,
++};
+diff --git a/src/platform/platform.c b/src/platform/platform.c
+index c199c05..f88f576 100644
+--- a/src/platform/platform.c
++++ b/src/platform/platform.c
+@@ -64,7 +64,7 @@ static struct vpu_platform *create_platform(const struct vpu_platform_ops *ops,
+ 		return NULL;
+ 	}
+ 	platform->ops = ops;
+-	for (int codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP9; codec++) {
++	for (int codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP8; codec++) {
+ 		platform->support[codec][0] = ops->supports(platform->device, codec,
+ 			VPU_PIXEL_FORMAT_NV12) != 0;
+ 		platform->support[codec][1] = ops->supports(platform->device, codec,
+@@ -77,7 +77,7 @@ static int platform_has_capability(const struct vpu_platform *platform)
+ {
+ 	int codec;
+ 
+-	for (codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP9; codec++)
++	for (codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP8; codec++)
+ 		if (platform->support[codec][0] || platform->support[codec][1])
+ 			return 1;
+ 	return 0;
+@@ -156,7 +156,7 @@ int vpu_platform_supports(const struct vpu_platform *platform,
+ {
+ 	unsigned int format_index;
+ 
+-	if (!platform || codec < VPU_CODEC_H264 || codec > VPU_CODEC_VP9)
++	if (!platform || codec < VPU_CODEC_H264 || codec > VPU_CODEC_VP8)
+ 		return 0;
+ 	if (format == VPU_PIXEL_FORMAT_NV12)
+ 		format_index = 0;
+diff --git a/src/platform/qcom/iris.c b/src/platform/qcom/iris.c
+index 4517b9d..a807dc2 100644
+--- a/src/platform/qcom/iris.c
++++ b/src/platform/qcom/iris.c
+@@ -21,6 +21,8 @@ static unsigned int v4l2_codec_format(enum vpu_codec_id codec)
+ 		return V4L2_PIX_FMT_HEVC;
+ 	case VPU_CODEC_VP9:
+ 		return V4L2_PIX_FMT_VP9;
++	case VPU_CODEC_VP8:
++		return V4L2_PIX_FMT_VP8;
+ 	case VPU_CODEC_H264:
+ 	default:
+ 		return V4L2_PIX_FMT_H264;
+@@ -63,7 +65,9 @@ static char *qcom_iris_discover_device(void)
+ 		if (!ret)
+ 			continue;
+ 		name[strcspn(name, "\n")] = '\0';
+-		if (strcmp(name, "qcom-iris-decoder") && strcmp(name, "Iris Decoder"))
++		if (strcmp(name, "qcom-iris-decoder") && strcmp(name, "Iris Decoder") &&
++		    strcmp(name, "qcom-venus-decoder") && !strstr(name, "Venus Decoder") &&
++		    !strstr(name, "venus-decoder"))
+ 			continue;
+ 		fd = open(devices.gl_pathv[i], O_RDWR | O_NONBLOCK | O_CLOEXEC);
+ 
+@@ -73,7 +77,8 @@ static char *qcom_iris_discover_device(void)
+ 			ret = ioctl(fd, VIDIOC_QUERYCAP, &cap);
+ 		} while (ret < 0 && errno == EINTR);
+ 		close(fd);
+-		if (ret < 0 || strcmp((char *)cap.driver, "iris_driver"))
++		if (ret < 0 || (strcmp((char *)cap.driver, "iris_driver") &&
++				 strcmp((char *)cap.driver, "qcom-venus")))
+ 			continue;
+ 		caps = cap.capabilities & V4L2_CAP_DEVICE_CAPS ?
+ 			cap.device_caps : cap.capabilities;
+@@ -82,7 +87,7 @@ static char *qcom_iris_discover_device(void)
+ 			continue;
+ 		/* Compressed OUTPUT + raw CAPTURE distinguishes the decoder
+ 		 * from the Iris encoder, which shares the same driver name. */
+-		for (int codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP9; codec++) {
++		for (int codec = VPU_CODEC_H264; codec <= VPU_CODEC_VP8; codec++) {
+ 			if (qcom_iris_supports(devices.gl_pathv[i], codec, VPU_PIXEL_FORMAT_NV12) ||
+ 			    qcom_iris_supports(devices.gl_pathv[i], codec, VPU_PIXEL_FORMAT_P010)) {
+ 				device = strdup(devices.gl_pathv[i]);
+diff --git a/test/codec/test_codec.c b/test/codec/test_codec.c
+index dafdbff..8758488 100644
+--- a/test/codec/test_codec.c
++++ b/test/codec/test_codec.c
+@@ -12,7 +12,7 @@ static void test_registry(void)
+ 	enum vpu_codec_id id;
+ 	enum vpu_pixel_format format;
+ 
+-	assert(vpu_codec_profile_count() == 7);
++	assert(vpu_codec_profile_count() == 8);
+ 	assert(vpu_codec_profile_info(VAProfileH264High, &id, &format,
+ 				       NULL) == 0);
+ 	assert(id == VPU_CODEC_H264 && format == VPU_PIXEL_FORMAT_NV12);
+@@ -22,6 +22,8 @@ static void test_registry(void)
+ 	assert(vpu_codec_profile_info(VAProfileVP9Profile2, &id, &format,
+ 				       NULL) == 0);
+ 	assert(id == VPU_CODEC_VP9 && format == VPU_PIXEL_FORMAT_P010);
++	assert(vpu_codec_profile_info(VAProfileVP8Version0_3, &id, &format, NULL) == 0);
++	assert(id == VPU_CODEC_VP8 && format == VPU_PIXEL_FORMAT_NV12);
+ 	assert(vpu_codec_profile_info(VAProfileNone, NULL, NULL, NULL) ==
+ 	       -ENOTSUP);
+ }
+@@ -50,6 +52,27 @@ static void test_vp9(void)
+ 	vpu_codec_destroy(codec);
+ }
+ 
++
++static void test_vp8_passthrough(void)
++{
++	static const uint8_t key_frame[] = { 0x10, 0x00, 0x00, 0x9d, 0x01,
++					     0x2a, 0x40, 0x01, 0xf0, 0x00 };
++	struct vpu_codec_access_unit unit;
++	struct vpu_codec *codec = vpu_codec_create(VAProfileVP8Version0_3,
++							 320, 240);
++
++	assert(codec);
++	vpu_codec_begin_picture(codec);
++	assert(vpu_codec_render(codec, VASliceDataBufferType, key_frame,
++				 sizeof(key_frame), 1) == 0);
++	assert(vpu_codec_build_access_unit(codec, &unit) == 0);
++	assert(unit.size == sizeof(key_frame));
++	assert(!memcmp(unit.data, key_frame, sizeof(key_frame)));
++	assert(unit.random_access);
++	vpu_codec_finish_picture(codec);
++	vpu_codec_destroy(codec);
++}
++
+ static void test_h264_dispatch(void)
+ {
+ 	VAPictureParameterBufferH264 picture;
+@@ -121,6 +144,7 @@ int main(void)
+ {
+ 	test_registry();
+ 	test_vp9();
++	test_vp8_passthrough();
+ 	test_h264_dispatch();
+ 	test_hevc_access_unit();
+ 	puts("codec abstraction: ok");

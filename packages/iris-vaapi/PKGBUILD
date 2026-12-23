@@ -3,36 +3,39 @@
 
 pkgname=iris-vaapi
 pkgver=0.2.0
-pkgrel=6
-pkgdesc="VA-API driver for the Qualcomm SM8150 Iris1 decoder"
+pkgrel=7
+pkgdesc="VA-API driver for Qualcomm Iris stateful V4L2 decoders"
 arch=('aarch64')
 url="https://github.com/CFM880/iris-vaapi"
 license=('GPL-2.0-or-later')
 depends=('libva' 'libdrm' 'vulkan-icd-loader')
 optdepends=('vulkan-freedreno: Turnip Vulkan ICD for VPU_VULKAN_COPY')
 makedepends=('gcc' 'make' 'pkg-config' 'vulkan-headers' 'vulkan-icd-loader' 'libva' 'libdrm')
-# Pin to the exact commit that recorded the full Fluster suite passing with
-# stock FFmpeg (b0ef8f75, 2026-09-14). Rolling main.tar.gz moves daily and
-# ships untested decoders after that point.
+# Pin the tested upstream base; keep local compatibility/seek fixes and the
+# VP8 adapter as explicit, reviewable patches. Codec advertisement follows
+# each decoder's enumerated V4L2 formats, not a board-name allowlist.
 _iris_pin=b0ef8f7512321d36d52e4a1a52fd3eb0eec9a107
 source=("iris-vaapi-${pkgver}.tar.gz::https://github.com/CFM880/iris-vaapi/archive/${_iris_pin}.tar.gz"
         '99-iris-dmaheap.rules'
         '99-iris-vaapi.conf'
         '0001-vaapi-support-vaAcquireBufferHandle-and-default-expo.patch'
         '0002-fix-vp9-empty-frame-handling.patch'
-        '0003-fix-vp9-seek-boundary-timeout.patch')
+        '0003-fix-vp9-seek-boundary-timeout.patch'
+        '0004-add-vp8-codec-with-v4l2-capability-probing.patch')
 sha256sums=('b2dff66d6285815c4805eda3658d3d162a4773f3709b23a9a0664ecec2bb1f8d'
             'SKIP'
             'SKIP'
             '7844f9a29a77b83c858b60263d726dfe4899434ed5e7d264de4e924fd57cd565'
             'a32e6aae5e91a74702de0bd15ac4329036eb8fdfd7dfc98cd1c3e30298db58c0'
-            'd8ba99e546e6e6ed270263802f7858ad42c21759cd201361b10903b56aa31089')
+            'd8ba99e546e6e6ed270263802f7858ad42c21759cd201361b10903b56aa31089'
+            '97556c4577d923b5cb6439f6c3864755532b4b634db80462492539c3b0b92c23')
 
 prepare() {
   cd "$srcdir/iris-vaapi-${_iris_pin}"
   patch -p1 -i "$srcdir/0001-vaapi-support-vaAcquireBufferHandle-and-default-expo.patch"
   patch -p1 -i "$srcdir/0002-fix-vp9-empty-frame-handling.patch"
   patch -p1 -i "$srcdir/0003-fix-vp9-seek-boundary-timeout.patch"
+  patch -p1 -i "$srcdir/0004-add-vp8-codec-with-v4l2-capability-probing.patch"
 }
 
 build() {
