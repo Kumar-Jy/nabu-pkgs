@@ -29,6 +29,7 @@ fi
 cd "$SRC_DIR"
 patch -Np1 -i "$SCRIPT_DIR/0001-fix-ssc-race-condition.patch"
 patch -Np1 -i "$SCRIPT_DIR/0002-ssc-proximity-nabu-sar-fallback.patch"
+patch -Np1 -i "$SCRIPT_DIR/0003-ssc-accel-rotation-vector.patch"
 
 meson setup build \
     --prefix=/usr \
