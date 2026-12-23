@@ -1,0 +1,58 @@
+From: Cheng Fangming <cfm880@users.noreply.github.com>
+Subject: [PATCH] decode, vaapi: wait for VP8 frames in sync and allow odd vaGetImage sizes
+
+Backport two post-PR#1 fixes from CFM880/iris-vaapi:
+- 0b8f72243f89 ("decode: wait for VP8 frames instead of EOS flushing")
+- 151d481de4ce ("vaapi: support odd surface dimensions in vaGetImage")
+
+---
+diff -ruN a/src/decode.c b/src/decode.c
+--- a/src/decode.c	2026-12-23 19:03:20.566992633 +0530
++++ b/src/decode.c	2026-12-23 19:03:28.691678999 +0530
+@@ -2379,7 +2379,8 @@
+ 	 * inter picture when ensure_decoder reopens the session.
+ 	 */
+ 	if (!ctx->eos_sent &&
+-	    (ctx->codec == VPU_CODEC_H264 || ctx->codec == VPU_CODEC_HEVC))
++	    (ctx->codec == VPU_CODEC_H264 || ctx->codec == VPU_CODEC_HEVC ||
++	     ctx->codec == VPU_CODEC_VP8))
+ 		return wait_surface_ready(ctx, id, 100);
+ 
+ 	/* Release the held VP9 picture without ending its reference lifetime.
+diff -ruN a/src/vaapi.c b/src/vaapi.c
+--- a/src/vaapi.c	2026-12-23 19:03:20.554141802 +0530
++++ b/src/vaapi.c	2026-12-23 19:03:28.804676734 +0530
+@@ -1262,16 +1262,20 @@
+ 		unsigned int img_chroma = img_pitch * ALIGN(img_h, 32);
+ 		unsigned int bytes = fourcc == VA_FOURCC_P010 ? 2 : 1;
+ 		unsigned int row_bytes;
++		unsigned int chroma_row_bytes;
++		unsigned int chroma_height;
+ 		const uint8_t *src;
+ 		uint8_t *d = dst;
+ 
+-		if (x < 0 || y < 0 || (x | y | width | height) & 1 ||
++		if (x < 0 || y < 0 || (x | y) & 1 ||
+ 		    width > img_w || height > img_h ||
+ 		    (unsigned int)x > cap_w || (unsigned int)y > cap_h ||
+ 		    width > cap_w - (unsigned int)x ||
+ 		    height > cap_h - (unsigned int)y)
+ 			return VA_STATUS_ERROR_INVALID_PARAMETER;
+ 		row_bytes = width * bytes;
++		chroma_row_bytes = ALIGN(width, 2) * bytes;
++		chroma_height = (height + 1) / 2;
+ 		src = (const uint8_t *)mem + (unsigned int)y * pitch +
+ 		      (unsigned int)x * bytes;
+ 		for (i = 0; i < (int)height; i++)
+@@ -1280,9 +1284,9 @@
+ 		src = (const uint8_t *)mem + pitch * cap_h +
+ 		      (unsigned int)(y / 2) * pitch + (unsigned int)x * bytes;
+ 		d = dst + img_chroma;
+-		for (i = 0; i < (int)(height / 2); i++)
++		for (i = 0; i < (int)chroma_height; i++)
+ 			memcpy(d + (unsigned int)i * img_pitch,
+-			       src + (unsigned int)i * pitch, row_bytes);
++			       src + (unsigned int)i * pitch, chroma_row_bytes);
+ 	}
+ 	return VA_STATUS_SUCCESS;
+ }
