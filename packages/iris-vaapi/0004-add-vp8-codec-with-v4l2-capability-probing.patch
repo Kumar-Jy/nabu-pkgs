@@ -341,7 +341,7 @@ index c199c05..f88f576 100644
  	if (format == VPU_PIXEL_FORMAT_NV12)
  		format_index = 0;
 diff --git a/src/platform/qcom/iris.c b/src/platform/qcom/iris.c
-index 4517b9d..a807dc2 100644
+index 4517b9d..4b323ad 100644
 --- a/src/platform/qcom/iris.c
 +++ b/src/platform/qcom/iris.c
 @@ -21,6 +21,8 @@ static unsigned int v4l2_codec_format(enum vpu_codec_id codec)
@@ -353,28 +353,7 @@ index 4517b9d..a807dc2 100644
  	case VPU_CODEC_H264:
  	default:
  		return V4L2_PIX_FMT_H264;
-@@ -63,7 +65,9 @@ static char *qcom_iris_discover_device(void)
- 		if (!ret)
- 			continue;
- 		name[strcspn(name, "\n")] = '\0';
--		if (strcmp(name, "qcom-iris-decoder") && strcmp(name, "Iris Decoder"))
-+		if (strcmp(name, "qcom-iris-decoder") && strcmp(name, "Iris Decoder") &&
-+		    strcmp(name, "qcom-venus-decoder") && !strstr(name, "Venus Decoder") &&
-+		    !strstr(name, "venus-decoder"))
- 			continue;
- 		fd = open(devices.gl_pathv[i], O_RDWR | O_NONBLOCK | O_CLOEXEC);
- 
-@@ -73,7 +77,8 @@ static char *qcom_iris_discover_device(void)
- 			ret = ioctl(fd, VIDIOC_QUERYCAP, &cap);
- 		} while (ret < 0 && errno == EINTR);
- 		close(fd);
--		if (ret < 0 || strcmp((char *)cap.driver, "iris_driver"))
-+		if (ret < 0 || (strcmp((char *)cap.driver, "iris_driver") &&
-+				 strcmp((char *)cap.driver, "qcom-venus")))
- 			continue;
- 		caps = cap.capabilities & V4L2_CAP_DEVICE_CAPS ?
- 			cap.device_caps : cap.capabilities;
-@@ -82,7 +87,7 @@ static char *qcom_iris_discover_device(void)
+@@ -82,7 +84,7 @@ static char *qcom_iris_discover_device(void)
  			continue;
  		/* Compressed OUTPUT + raw CAPTURE distinguishes the decoder
  		 * from the Iris encoder, which shares the same driver name. */
