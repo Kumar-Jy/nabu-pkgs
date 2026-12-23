@@ -2473,8 +2473,12 @@ class CameraStudioWindow(Gtk.ApplicationWindow):
             f'video/x-raw,format=RGB ! '
             f'tee name=t_rgb '
             f't_rgb. ! queue name=q_preview leaky=downstream max-size-buffers=3 ! '
+            # Use RGBA for the preview sink; 24bpp RGB/BGR dmabufs trigger
+            # Adreno GPU translation faults in gtk4paintablesink.
+            f'videoconvert ! '
+            f'video/x-raw,format=RGBA ! '
             f'videoscale ! '
-            f'video/x-raw,width=1280,height=960 ! '
+            f'video/x-raw,width=1280,height=960,format=RGBA ! '
             f'gtk4paintablesink name=sink '
             f't_rgb. ! queue name=q_capture leaky=downstream max-size-buffers=3 ! '
             f'video/x-raw,format=RGB ! '
