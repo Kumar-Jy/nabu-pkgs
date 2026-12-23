@@ -3,7 +3,7 @@
 
 pkgname=libssc
 pkgver=0.4.4
-pkgrel=2
+pkgrel=3
 pkgdesc='Library for exposing Qualcomm Sensor Core sensors to Linux'
 arch=('aarch64')
 url='https://libssc.dylanvanassche.be/'
@@ -11,13 +11,16 @@ license=('GPL-3.0-or-later')
 depends=('glib2' 'libqmi' 'protobuf-c')
 makedepends=('git' 'meson' 'ninja' 'gobject-introspection')
 source=("git+https://codeberg.org/DylanVanAssche/libssc.git#tag=v${pkgver}"
-        "0001-report-handler-lifecycle-fixes.patch")
+        "0001-report-handler-lifecycle-fixes.patch"
+        "0002-rotation-vector-gravity.patch")
 sha256sums=('SKIP'
+            'SKIP'
             'SKIP')
 
 prepare() {
   cd "$srcdir/libssc"
   patch -p1 -i "$srcdir/0001-report-handler-lifecycle-fixes.patch"
+  patch -p1 -i "$srcdir/0002-rotation-vector-gravity.patch"
 }
 
 build() {

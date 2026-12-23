@@ -1,3 +1,9 @@
+2026-12-23 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+	* 3.9-6:
+	- SSC Accel: Drive orientation from libssc's 5 Hz fused rotation vector ("gravity"
+	  signal, requires libssc>=0.4.4-3) instead of streaming raw 26 Hz accelerometer
+	  reports over QRTR/libqmi, reducing service CPU and AP wakeups (credit: CFM880)
+
 2026-10-07 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
 	* 3.9-5:
 	- SSC Proximity: Tag FastRPC devices as 'ssc-proximity' so the driver is probed at all
