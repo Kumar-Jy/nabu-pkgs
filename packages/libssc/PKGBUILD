@@ -22,6 +22,7 @@ prepare() {
   sed -i "/subdir('mocking')/d; /subdir('tests')/d" meson.build
   patch -p1 -i "$srcdir/0001-report-handler-lifecycle-fixes.patch"
   patch -p1 -i "$srcdir/0002-rotation-vector-gravity.patch"
+  sed -i 's/guint report_id;/gulong report_id;/' src/libssc-sensor.c
 }
 
 build() {
