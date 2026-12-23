@@ -1,0 +1,97 @@
+From: CFM880 <cfm880@users.noreply.github.com>
+Subject: [PATCH] ssc-accel: drive orientation from 5 Hz rotation vector
+
+Use libssc's SSCSensorCompass "gravity" signal (5 Hz fused rotation
+vector) instead of the raw 26 Hz accelerometer stream, cutting AP wakeups
+and service CPU while keeping the same coordinate frame and mount matrix.
+
+Origin: https://github.com/CFM880/nabu-accelerometer (commit 9255a9f38ce7)
+---
+diff -ruN iio.orig/src/drv-ssc-accel.c iio/src/drv-ssc-accel.c
+--- iio.orig/src/drv-ssc-accel.c	2026-03-03 03:19:51.000000000 +0800
++++ iio/src/drv-ssc-accel.c	2026-12-23 12:39:18.891699468 +0800
+@@ -17,10 +17,17 @@
+ #include <stdlib.h>
+ #include <gio/gio.h>
+ #include <libssc-sensor.h>
+-#include <libssc-sensor-accelerometer.h>
++#include <libssc-sensor-compass.h>
+ 
++/*
++ * Nabu: the LSM6DSO accelerometer streams at 26 Hz and every report wakes the
++ * AP through QRTR/libqmi, costing ~1.5 % CPU for orientation alone.  Use the
++ * firmware's fused rotation vector (5 Hz) instead: libssc exposes its gravity
++ * direction as the "gravity" signal with the same semantics and coordinate
++ * frame as the raw accelerometer, so orientation/tilt are unchanged.
++ */
+ typedef struct DrvData {
+-	SSCSensorAccelerometer *sensor;
++	SSCSensorCompass *sensor;
+ 	gulong measurement_id;
+ 	AccelVec3 *mount_matrix;
+ 	AccelLocation location;
+@@ -30,26 +37,26 @@
+ static gboolean
+ ssc_accelerometer_discover (GUdevDevice *device)
+ {
+-	g_autoptr(SSCSensorAccelerometer) sensor = NULL;
++	g_autoptr(SSCSensorCompass) sensor = NULL;
+ 
+ 	/* Verify presence of FastRPC device */
+ 	if (!drv_check_udev_sensor_type (device, "ssc-accel", NULL))
+ 		return FALSE;
+ 
+-	/* Open and close SSC accelerometer for discovering */
+-	sensor = ssc_sensor_accelerometer_new_sync (NULL, NULL);
++	/* Open and close the SSC rotation vector for discovering */
++	sensor = ssc_sensor_compass_new_sync (NULL, NULL);
+ 	if (!sensor)
+ 		return FALSE;
+ 
+-	if (!ssc_sensor_accelerometer_close_sync (sensor, NULL, NULL))
++	if (!ssc_sensor_compass_close_sync (sensor, NULL, NULL))
+ 		return FALSE;
+ 
+-	g_debug ("Found SSC accelerometer at %s", g_udev_device_get_sysfs_path (device));
++	g_debug ("Found SSC accelerometer (rotation vector) at %s", g_udev_device_get_sysfs_path (device));
+ 	return TRUE;
+ }
+ 
+ static void
+-measurement_cb (SSCSensorAccelerometer *sensor, gfloat accel_x, gfloat accel_y, gfloat accel_z, gpointer user_data)
++measurement_cb (SSCSensorCompass *sensor, gfloat accel_x, gfloat accel_y, gfloat accel_z, gpointer user_data)
+ {
+ 	SensorDevice *sensor_device = user_data;
+ 	DrvData *drv_data = (DrvData *) sensor_device->priv;
+@@ -82,7 +89,7 @@
+ 	sensor_device->priv = g_new0 (DrvData, 1);
+ 
+ 	drv_data = (DrvData *) sensor_device->priv;
+-	drv_data->sensor = ssc_sensor_accelerometer_new_sync (NULL, &error);
++	drv_data->sensor = ssc_sensor_compass_new_sync (NULL, &error);
+ 	if (!drv_data->sensor)
+ 		g_warning ("Creating SSC accelerometer sensor failed: %s", error->message);
+ 	else
+@@ -109,11 +116,11 @@
+ 
+ 		/* Start listening for measurements */
+ 		drv_data->measurement_id = g_signal_connect (drv_data->sensor,
+-					                     "measurement",
++					                     "gravity",
+ 							     G_CALLBACK (measurement_cb),
+ 							     sensor_device);
+ 		/* Enable sensor */
+-		if (!ssc_sensor_accelerometer_open_sync (drv_data->sensor, NULL, &error)) {
++		if (!ssc_sensor_compass_open_sync (drv_data->sensor, NULL, &error)) {
+ 			g_warning ("Opening SSC accelerometer sensor failed: %s", error->message);
+ 			return;
+ 		}
+@@ -125,7 +132,7 @@
+ 		g_clear_signal_handler (&drv_data->measurement_id, drv_data->sensor);
+ 
+ 		/* Disable sensor */
+-		if (!ssc_sensor_accelerometer_close_sync (drv_data->sensor, NULL, &error))
++		if (!ssc_sensor_compass_close_sync (drv_data->sensor, NULL, &error))
+ 			g_warning ("Closing SSC accelerometer sensor failed: %s", error->message);
+ 	}
+ }

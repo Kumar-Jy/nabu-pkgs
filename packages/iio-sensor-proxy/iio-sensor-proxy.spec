@@ -1,11 +1,11 @@
 Name:           iio-sensor-proxy
 Version:        3.9
-Release:        1.nabu2%{?dist}
+Release:        1.nabu3%{?dist}
 Summary:        IIO accelerometer sensor to input device proxy (with Snapdragon SSC support)
 License:        GPL-3.0-or-later
 URL:            https://gitlab.freedesktop.org/hadess/iio-sensor-proxy
 
-Requires:       libssc
+Requires:       libssc >= 0.4.4-2
 Requires:       polkit
 
 %description
@@ -21,6 +21,7 @@ ACTUAL_COMMIT=$(git -C src rev-parse HEAD)
 cd src
 patch -Np1 -i %{_sourcedir}/0001-fix-ssc-race-condition.patch
 patch -Np1 -i %{_sourcedir}/0002-ssc-proximity-nabu-sar-fallback.patch
+patch -Np1 -i %{_sourcedir}/0003-ssc-accel-rotation-vector.patch
 
 %build
 cd src

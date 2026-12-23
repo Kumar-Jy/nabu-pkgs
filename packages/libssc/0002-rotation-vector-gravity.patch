@@ -1,0 +1,183 @@
+From: CFM880 <cfm880@users.noreply.github.com>
+Subject: [PATCH] compass: emit gravity vector from 5 Hz rotation vector
+
+Nabu: recover the gravity direction (what an accelerometer measures at
+rest) from the fused 5 Hz rotation vector so iio-sensor-proxy can drive
+orientation without streaming the raw 26 Hz accelerometer.
+
+Origin: https://github.com/CFM880/nabu-accelerometer (commit 9255a9f38ce7)
+---
+diff -ruN a/src/libssc-sensor-compass.c b/src/libssc-sensor-compass.c
+--- a/src/libssc-sensor-compass.c	2026-12-23 11:44:51.923020675 +0530
++++ b/src/libssc-sensor-compass.c	2026-12-23 11:44:59.621334119 +0530
+@@ -24,6 +24,7 @@
+ 
+ enum {
+ 	SIGNAL_MEASUREMENT,
++	SIGNAL_GRAVITY,
+ 	N_SIGNALS
+ };
+ static guint signals[N_SIGNALS];
+@@ -38,6 +39,9 @@
+ typedef struct {
+ 	SSCSensorCompass *sensor;
+ 	gfloat azimuth;
++	gfloat gx;
++	gfloat gy;
++	gfloat gz;
+ } SignalContext;
+ 
+ static void
+@@ -78,6 +82,31 @@
+ 	return azimuth;
+ }
+ 
++/*
++ * Nabu: recover the gravity direction (what an accelerometer measures at rest)
++ * from the rotation vector so the orientation sensor can run at the fused
++ * sensor's 5 Hz instead of streaming the raw accelerometer at 26 Hz.  The
++ * quaternion rotates device coordinates into the world frame, so the world
++ * "up" axis expressed in the device frame is the third row of its matrix.
++ */
++static void
++calculate_gravity (gfloat x, gfloat y, gfloat z, gfloat w,
++		   gfloat *gx, gfloat *gy, gfloat *gz)
++{
++	gfloat norm = sqrtf (x * x + y * y + z * z + w * w);
++
++	if (norm > 0.0f) {
++		x /= norm;
++		y /= norm;
++		z /= norm;
++		w /= norm;
++	}
++
++	*gx = 2.0f * (x * z - y * w) * 9.81f;
++	*gy = 2.0f * (y * z + x * w) * 9.81f;
++	*gz = (1.0f - 2.0f * (x * x + y * y)) * 9.81f;
++}
++
+ /*****************************************************************************/
+ 
+ static gboolean
+@@ -85,6 +114,7 @@
+ 	SignalContext *ctx = user_data;
+ 
+ 	g_signal_emit (ctx->sensor, signals[SIGNAL_MEASUREMENT], 0, ctx->azimuth);
++	g_signal_emit (ctx->sensor, signals[SIGNAL_GRAVITY], 0, ctx->gx, ctx->gy, ctx->gz);
+ 
+ 	return G_SOURCE_REMOVE;
+ }
+@@ -102,6 +132,9 @@
+ 	gfloat z;
+ 	gfloat w;
+ 	gfloat azimuth;
++	gfloat gx;
++	gfloat gy;
++	gfloat gz;
+ 
+ 	g_object_get (sensor,
+ 		      SSC_SENSOR_UID_HIGH, &sensor_uid_high,
+@@ -122,11 +155,15 @@
+ 			z = msg->rotation[2];
+ 			w = msg->rotation[3];
+ 			azimuth = calculate_azimuth (x, y, z, w);
++			calculate_gravity (x, y, z, w, &gx, &gy, &gz);
+ 
+ 			/* Emit signal in main context instead of thread's context */
+ 			ctx = g_slice_new0 (SignalContext);
+ 			ctx->sensor = sensor;
+ 			ctx->azimuth = azimuth;
++			ctx->gx = gx;
++			ctx->gy = gy;
++			ctx->gz = gz;
+ 			g_idle_add_full (G_PRIORITY_DEFAULT_IDLE, emit_signal, ctx, (GDestroyNotify)signal_context_free);
+ 		}
+ 
+@@ -294,6 +331,13 @@
+ 		0, NULL, NULL, NULL,
+ 		G_TYPE_NONE,
+ 		1, G_TYPE_FLOAT);
++
++	signals[SIGNAL_GRAVITY] = g_signal_new ("gravity",
++		G_TYPE_FROM_CLASS (klass),
++		G_SIGNAL_RUN_FIRST,
++		0, NULL, NULL, NULL,
++		G_TYPE_NONE,
++		3, G_TYPE_FLOAT, G_TYPE_FLOAT, G_TYPE_FLOAT);
+ }
+ 
+ static void
+diff -ruN a/src/libssc-sensor-compass.c.orig b/src/libssc-sensor-compass.c.orig
+--- a/src/libssc-sensor-compass.c.orig	2026-12-23 11:44:51.904699316 +0530
++++ b/src/libssc-sensor-compass.c.orig	2026-12-23 11:44:51.923020675 +0530
+@@ -29,7 +29,7 @@
+ static guint signals[N_SIGNALS];
+ 
+ typedef struct _SSCSensorCompassPrivate {
+-	guint report_id;
++	gulong report_id;
+ } SSCSensorCompassPrivate;
+ 
+ G_DEFINE_TYPE_WITH_CODE (SSCSensorCompass, ssc_sensor_compass, SSC_TYPE_SENSOR,
+@@ -176,8 +176,7 @@
+ 		      SSC_SENSOR_CLIENT, &client,
+ 		      NULL);
+ 
+-	if (priv->report_id)
+-		g_signal_handler_disconnect (client, priv->report_id);
++	g_clear_signal_handler (&priv->report_id, client);
+ 
+ 	/* Close sensor */
+ 	SSC_SENSOR_CLASS (ssc_sensor_compass_parent_class)->close (SSC_SENSOR (self), cancellable, (GAsyncReadyCallback)compass_close_ready, task);
+@@ -240,6 +239,8 @@
+ 	g_object_get (SSC_SENSOR (self),
+ 		      SSC_SENSOR_CLIENT, &client,
+ 		      NULL);
++	/* Drop a still-connected report handler from a previous open */
++	g_clear_signal_handler (&priv->report_id, client);
+ 	priv->report_id = g_signal_connect (client,
+ 			"report",
+ 			G_CALLBACK (report_received),
+@@ -267,8 +268,26 @@
+ /*****************************************************************************/
+ 
+ static void
++ssc_sensor_compass_dispose (GObject *object)
++{
++	SSCSensorCompass *self = SSC_SENSOR_COMPASS (object);
++	SSCSensorCompassPrivate *priv = ssc_sensor_compass_get_instance_private (self);
++	SSCClient *client = NULL;
++
++	/* Drop the report handler before the sensor and its client are torn down */
++	g_object_get (SSC_SENSOR (self), SSC_SENSOR_CLIENT, &client, NULL);
++	g_clear_signal_handler (&priv->report_id, client);
++	g_clear_object (&client);
++
++	G_OBJECT_CLASS (ssc_sensor_compass_parent_class)->dispose (object);
++}
++
++static void
+ ssc_sensor_compass_class_init (SSCSensorCompassClass *klass)
+ {
++	GObjectClass *object_class = G_OBJECT_CLASS (klass);
++	object_class->dispose = ssc_sensor_compass_dispose;
++
+ 	signals[SIGNAL_MEASUREMENT] = g_signal_new ("measurement",
+ 		G_TYPE_FROM_CLASS (klass),
+ 		G_SIGNAL_RUN_FIRST,
+diff -ruN a/src/libssc-sensor-compass.h b/src/libssc-sensor-compass.h
+--- a/src/libssc-sensor-compass.h	2026-12-23 11:44:30.622071252 +0530
++++ b/src/libssc-sensor-compass.h	2026-12-23 11:44:59.621908414 +0530
+@@ -31,6 +31,11 @@
+ 
+ G_DECLARE_FINAL_TYPE (SSCSensorCompass, ssc_sensor_compass, SSC, SENSOR_COMPASS, SSCSensor);
+ 
++/*
++ * Nabu: besides "measurement" (float azimuth), the rotation vector sensor
++ * emits "gravity" (float x, float y, float z) with the gravity vector in the
++ * device frame (m/s²), for accelerometer-derived orientation at 5 Hz.
++ */
+ void		 	 ssc_sensor_compass_new (GCancellable *cancellable, GAsyncReadyCallback callback, gpointer user_data);
+ SSCSensorCompass 	*ssc_sensor_compass_new_finish (GAsyncResult *result, GError **error);
+ SSCSensorCompass	*ssc_sensor_compass_new_sync (GCancellable *cancellable, GError **error);
