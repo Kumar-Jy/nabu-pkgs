@@ -1,9 +1,15 @@
 Name:           nabu-tablet-mode
 Version:        1.0.0
-Release:        6%{?dist}
+Release:        13%{?dist}
 Summary:        Tablet mode, keyboard, and sensor recovery daemons for Xiaomi Pad 5 (nabu)
-License:        MIT
+License:        GPL-2.0-only AND GPL-2.0-or-later
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
+
+BuildRequires:  gcc
+Requires:       iio-sensor-proxy
+Requires:       hexagonrpcd
+Requires:       psmisc
+Requires(post): systemd
 
 %description
 Tablet mode daemon, keyboard toggle, sensor recovery, and udev rules for
@@ -25,13 +31,20 @@ install -Dm755 %{_sourcedir}/nabu-sensors-recover %{buildroot}%{_libexecdir}/nab
 install -Dm644 %{_sourcedir}/90-nabu-ssc-accelerometer.rules %{buildroot}%{_udevrulesdir}/90-nabu-ssc-accelerometer.rules
 install -Dm644 %{_sourcedir}/60-stylus-idtp9418.rules %{buildroot}%{_udevrulesdir}/60-stylus-idtp9418.rules
 install -Dm644 %{_sourcedir}/nabu-ssc.conf %{buildroot}%{_unitdir}/iio-sensor-proxy.service.d/nabu-ssc.conf
+install -Dm644 %{_sourcedir}/ChangeLog %{buildroot}%{_docdir}/%{name}/ChangeLog
 
 %post
-systemctl daemon-reload >/dev/null 2>&1 || true
-systemctl enable nabu-tablet-mode.service >/dev/null 2>&1 || true
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable nabu-tablet-mode.service >/dev/null 2>&1 || true
+    systemctl try-restart nabu-tablet-mode.service >/dev/null 2>&1 || true
+else
+    systemctl --root=/ enable nabu-tablet-mode.service >/dev/null 2>&1 || true
+fi
 systemd-tmpfiles --create %{_tmpfilesdir}/xiaomi-keyboard.conf >/dev/null 2>&1 || true
 
 %files
+%doc %{_docdir}/%{name}/ChangeLog
 /usr/local/libexec/nabu-tablet-mode
 %{_bindir}/nabu-tablet-toggle
 %{_bindir}/nabu-keyboard-toggle

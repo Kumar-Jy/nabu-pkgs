@@ -1,12 +1,24 @@
 Name:           iris-vaapi
 Version:        0.2.0
-Release:        6%{?dist}
+Release:        8%{?dist}
 Summary:        Qualcomm SM8150 Iris VA-API hardware video decode driver & browser config
 License:        GPL-2.0-or-later
 URL:            https://github.com/CFM880/iris-vaapi
 
+BuildRequires:  gcc
+BuildRequires:  make
+BuildRequires:  binutils
+BuildRequires:  pkgconf-pkg-config
+BuildRequires:  libva-devel
+BuildRequires:  libdrm-devel
+BuildRequires:  vulkan-loader-devel
+BuildRequires:  vulkan-headers
+BuildRequires:  curl
+BuildRequires:  tar
 Requires:       libva
 Requires:       libdrm
+Requires:       vulkan-loader
+Recommends:     mesa-vulkan-drivers
 
 %description
 Hardware VA-API video decode acceleration for Qualcomm SM8150 Iris VPU on
@@ -26,7 +38,9 @@ done
 
 %build
 cd src
+pkg-config --exists vulkan || { echo "ERROR: vulkan.pc missing (install vulkan-loader-devel)" >&2; exit 1; }
 make %{?_smp_mflags} CC=gcc DRIVERDIR=%{_libdir}/dri
+readelf -d build/vpu_drv_video.so | grep -q 'libvulkan\.so' || { echo "ERROR: driver built without Vulkan" >&2; exit 1; }
 
 %install
 cd src

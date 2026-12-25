@@ -72,12 +72,13 @@ jobs:
           podman run --rm \
             -v "$PWD:/work" \
             -w /work \
-            registry.fedoraproject.org/fedora:latest \
+            registry.fedoraproject.org/fedora:45 \
             bash -c '
-              dnf install -y rpm-build rpmdevtools gcc gcc-c++ make patch meson ninja-build pkgconf \
-                git curl python3-devel glib2-devel libqmi-devel libqrtr-glib-devel \
-                protobuf-c-devel protobuf-c-compiler libgudev1-devel polkit-devel \
-                libva-devel libdrm-devel vulkan-headers \
+              dnf install -y rpm-build rpmdevtools gcc gcc-c++ make binutils patch \
+                meson ninja-build pkgconf-pkg-config git curl python3-devel \
+                glib2-devel libqmi-devel libqrtr-glib-devel protobuf-c-devel \
+                protobuf-c-compiler libgudev-devel polkit-devel libnotify \
+                libva-devel libdrm-devel vulkan-loader-devel vulkan-headers \
                 systemd-devel systemd-rpm-macros tar xz || exit 1
               bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
             '

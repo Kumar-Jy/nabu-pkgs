@@ -1,6 +1,6 @@
 Name:           camera-studio
 Version:        1.0.6
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Full-fledged camera and video studio for Xiaomi Pad 5 (nabu)
 License:        MIT
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -14,11 +14,19 @@ Requires:       gtk4
 Requires:       gstreamer1
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
-Requires:       gstreamer1-plugin-libcamera
-Requires:       libcamera
+Requires:       gstreamer1-plugins-ugly-free
+Requires:       gstreamer1-plugin-gtk4
+Requires:       libcamera-gstreamer
+Requires:       libcamera-ipa
 Requires:       v4l-utils
 Requires:       iio-sensor-proxy
 Requires:       hicolor-icon-theme
+Recommends:     pipewire
+Recommends:     pipewire-plugin-libcamera
+Recommends:     pipewire-gstreamer
+Recommends:     libcanberra
+Provides:       pro-camera = %{version}-%{release}
+Provides:       cam-studio = %{version}-%{release}
 
 %description
 GTK4/Libadwaita camera application for Xiaomi Pad 5 (nabu) with real-time
@@ -32,8 +40,12 @@ install -Dm644 %{_sourcedir}/camera-studio.desktop %{buildroot}%{_datadir}/appli
 install -Dm644 %{_sourcedir}/camera-studio.svg %{buildroot}%{_datadir}/icons/hicolor/scalable/apps/camera-studio.svg
 install -Dm644 %{_sourcedir}/camera-studio.svg %{buildroot}%{_datadir}/pixmaps/camera-studio.svg
 install -Dm644 %{_sourcedir}/90-camera-flash.rules %{buildroot}%{_udevrulesdir}/90-camera-flash.rules
+install -Dm644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
+install -Dm644 %{_sourcedir}/README.md %{buildroot}%{_docdir}/%{name}/README.md
 
 %files
+%license %{_licensedir}/%{name}/LICENSE
+%doc %{_docdir}/%{name}/README.md
 %{_bindir}/camera-studio
 %{_bindir}/pro-camera
 %{_bindir}/cam-studio

@@ -1,11 +1,13 @@
 Name:           xiaomi-nabu-firmware
 Version:        1.2
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Qualcomm and peripheral firmware for Xiaomi Pad 5 (nabu)
 License:        Proprietary
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
 BuildArch:      noarch
 
+BuildRequires:  curl
+BuildRequires:  tar
 Requires:       linux-firmware
 
 %description
@@ -19,13 +21,19 @@ FW_URL="https://github.com/rodriguezst/arch-repo/releases/download/aarch64/linux
 curl -fSL --retry 3 --retry-delay 5 "$FW_URL" -o "$WORK/fw.pkg.tar.xz"
 echo "$FW_SHA256  $WORK/fw.pkg.tar.xz" | sha256sum -c -
 tar -xf "$WORK/fw.pkg.tar.xz" -C "$WORK"
-mkdir -p %{buildroot}/usr/lib
+mkdir -p %{buildroot}/usr/lib %{buildroot}/usr/share
 if [ -d "$WORK/usr/lib/firmware" ]; then
     cp -a "$WORK/usr/lib/firmware" %{buildroot}/usr/lib/
 elif [ -d "$WORK/lib/firmware" ]; then
     cp -a "$WORK/lib/firmware" %{buildroot}/usr/lib/
 fi
+if [ -d "$WORK/usr/share/qcom" ]; then
+    cp -a "$WORK/usr/share/qcom" %{buildroot}/usr/share/
+fi
+install -Dm644 %{_sourcedir}/ChangeLog %{buildroot}%{_docdir}/%{name}/ChangeLog
 rm -rf "$WORK"
 
 %files
+%doc %{_docdir}/%{name}/ChangeLog
 /usr/lib/firmware
+/usr/share/qcom

@@ -35,10 +35,12 @@ echo "==> Building all local RPM packages from $ROOT_DIR/packages..."
 # Build libssc first if present (iio-sensor-proxy links against it)
 if [ -d "$ROOT_DIR/packages/libssc" ]; then
     build_pkg "$ROOT_DIR/packages/libssc"
+    libssc_rpm=$(find "$OUTPUT_DIR" -maxdepth 1 -name 'libssc-[0-9]*.rpm' -print | sort -V | tail -n1)
+    [ -n "$libssc_rpm" ] || { echo "ERROR: built libssc RPM not found in $OUTPUT_DIR" >&2; exit 1; }
     if [ "$(id -u)" -eq 0 ]; then
-        dnf install -y "$OUTPUT_DIR"/libssc*.rpm || true
+        dnf install -y --nogpgcheck "$libssc_rpm"
     else
-        sudo dnf install -y "$OUTPUT_DIR"/libssc*.rpm || true
+        sudo dnf install -y --nogpgcheck "$libssc_rpm"
     fi
 fi
 

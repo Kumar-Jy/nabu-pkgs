@@ -8,7 +8,7 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.9**). |
+| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.10**). |
 | **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules. |
 
 ---
@@ -23,6 +23,7 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 | **`nabu-tablet-mode`** | Exposes tablet mode to GNOME Mutter and KDE Plasma for automatic screen rotation, handles sensor sleep/wake recovery, and provides the `nabu-tablet-toggle` CLI tool. |
 | **`nabu-autobrightness`** | Intelligent ambient light sensor daemon that smoothly adjusts backlight brightness based on lux readings over SLPI. Includes a quick toggle desktop shortcut. |
 | **`nabu-torch`** | Dual rear camera flash controller with GUI slider intensity control, CLI tool (`torch` / `flashlight`), and quick toggles. |
+| **`torch`** | Metapackage that installs `nabu-torch` for users who prefer the short package name. |
 | **`nabu-pmac`** | Derives a permanent, deterministic Wi-Fi MAC address from the SoC serial number to prevent random MAC changes across reboots. |
 | **`camera-studio`** | Full-fledged GTK4 / Libadwaita camera studio with real-time tablet orientation tracking, VCM autofocus control (tap-to-focus, slider, presets), manual exposure and gain adjustment, color presets, photo & video recording, and built-in photo gallery. |
 | **`camera-bridge`** | Zero-config V4L2 loopback bridge exposing the Nabu front and back cameras (`Nabu Front Camera` / `Nabu Back Camera`) to any V4L2/WebRTC app, with automatic camera switching, orientation handling, and login autostart. |
@@ -58,10 +59,14 @@ sudo dnf makecache
 sudo dnf install -y \
   xiaomi-nabu-alsa \
   xiaomi-nabu-firmware \
+  libssc \
+  hexagonrpcd \
+  iio-sensor-proxy \
   iris-vaapi \
   nabu-tablet-mode \
   nabu-autobrightness \
   camera-studio \
+  camera-bridge \
   nabu-torch \
   nabu-pmac
 

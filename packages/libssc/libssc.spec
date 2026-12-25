@@ -1,13 +1,15 @@
 Name:           libssc
 Version:        0.4.4
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Library for exposing Qualcomm Sensor Core sensors to Linux
-License:        LGPL-2.1-or-later
+License:        GPL-3.0-or-later
 URL:            https://codeberg.org/DylanVanAssche/libssc
 
+BuildRequires:  git
 BuildRequires:  meson
 BuildRequires:  ninja-build
 BuildRequires:  gcc
+BuildRequires:  pkgconf-pkg-config
 BuildRequires:  glib2-devel
 BuildRequires:  libqmi-devel
 BuildRequires:  libqrtr-glib-devel
@@ -25,7 +27,6 @@ ACTUAL_COMMIT=$(git -C src rev-parse HEAD)
 [ "$ACTUAL_COMMIT" = "$EXPECTED_COMMIT" ] || exit 1
 cd src
 sed -i "/subdir('mocking')/d; /subdir('tests')/d" meson.build
-sed -i "s/>= 1.4.0/>= 1.3.0/" meson.build
 patch -p1 -i %{_sourcedir}/0001-report-handler-lifecycle-fixes.patch
 patch -p1 -i %{_sourcedir}/0002-rotation-vector-gravity.patch
 sed -i 's/guint report_id;/gulong report_id;/' src/libssc-sensor.c

@@ -1,9 +1,22 @@
 Name:           hexagonrpcd
 Version:        0.4.0
-Release:        3%{?dist}
+Release:        5%{?dist}
 Summary:        Qualcomm Hexagon DSP FastRPC daemon configured for Xiaomi Pad 5 (nabu)
 License:        GPL-3.0-or-later
 URL:            https://github.com/linux-msm/hexagonrpc
+
+BuildRequires:  gcc
+BuildRequires:  meson
+BuildRequires:  ninja-build
+BuildRequires:  pkgconf-pkg-config
+BuildRequires:  curl
+BuildRequires:  tar
+Requires:       xiaomi-nabu-firmware
+Requires:       tqftpserv
+Requires:       rmtfs
+Requires(pre):  shadow-utils
+Requires(post): systemd
+Requires(preun): systemd
 
 %description
 Qualcomm Hexagon DSP FastRPC daemon configured for Xiaomi Pad 5 (nabu) SLPI.
@@ -33,18 +46,47 @@ install -Dm644 %{_sourcedir}/hexagonrpcd-resume.service %{buildroot}%{_unitdir}/
 install -Dm644 %{_sourcedir}/nabu-slpi-hexagonrpcd.conf %{buildroot}%{_unitdir}/hexagonrpcd.service.d/nabu-slpi.conf
 install -Dm644 %{_sourcedir}/60-hexagonrpcd.rules %{buildroot}%{_udevrulesdir}/60-hexagonrpcd.rules
 
+%pre
+if ! getent passwd fastrpc >/dev/null 2>&1; then
+    useradd --system --uid 962 --user-group --home-dir /run/fastrpc --shell /usr/sbin/nologin fastrpc || \
+    useradd --system --user-group --home-dir /run/fastrpc --shell /usr/sbin/nologin fastrpc
+fi
+
 %post
-if ! getent passwd fastrpc >/dev/null; then
-    useradd --system --user-group --home /run/fastrpc --shell /usr/sbin/nologin fastrpc || true
+FW=/usr/share/qcom/sm8150/xiaomi/nabu
+HF=/lib/firmware/hexagonfs
+if [ -d "$FW/sensors" ] && [ -d "$FW/socinfo" ]; then
+    rm -rf "$HF"
+    mkdir -p "$HF"
+    cp -a "$FW/sensors" "$HF/sensors"
+    cp -a "$FW/socinfo" "$HF/socinfo"
+    mkdir -p /lib/firmware/qcom/sm8150/xiaomi/nabu
+    ln -sfn ../../../../hexagonfs/sensors /lib/firmware/qcom/sm8150/xiaomi/nabu/sensors
+    ln -sfn ../../../../hexagonfs/socinfo /lib/firmware/qcom/sm8150/xiaomi/nabu/socinfo
+    chown -R fastrpc:fastrpc "$HF"
 fi
-install -d -o root -g root -m 0700 /var/lib/tqftpserv/sensors/registry 2>/dev/null || true
-if [ -d /usr/lib/firmware/hexagonfs ]; then
-    chown -R fastrpc:fastrpc /usr/lib/firmware/hexagonfs 2>/dev/null || true
+install -d -o root -g root -m 0700 /var/lib/tqftpserv/sensors/registry
+if command -v udevadm >/dev/null 2>&1; then
+    udevadm trigger --subsystem-match=misc --action=change >/dev/null 2>&1 || true
 fi
-systemctl disable --now pd-mapper.service 2>/dev/null || true
-systemctl mask pd-mapper.service 2>/dev/null || true
-systemctl daemon-reload 2>/dev/null || true
-systemctl enable hexagonrpcd.service hexagonrpcd-suspend.service hexagonrpcd-resume.service 2>/dev/null || true
+if [ -d /run/systemd/system ]; then
+    systemctl disable --now pd-mapper.service >/dev/null 2>&1 || true
+    systemctl mask pd-mapper.service >/dev/null 2>&1 || true
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl enable hexagonrpcd.service hexagonrpcd-suspend.service hexagonrpcd-resume.service >/dev/null 2>&1 || true
+else
+    systemctl --root=/ mask pd-mapper.service >/dev/null 2>&1 || true
+    systemctl --root=/ enable hexagonrpcd.service hexagonrpcd-suspend.service hexagonrpcd-resume.service >/dev/null 2>&1 || true
+fi
+
+%preun
+if [ $1 -eq 0 ]; then
+    if [ -d /run/systemd/system ]; then
+        systemctl disable hexagonrpcd.service hexagonrpcd-suspend.service hexagonrpcd-resume.service >/dev/null 2>&1 || true
+    else
+        systemctl --root=/ disable hexagonrpcd.service hexagonrpcd-suspend.service hexagonrpcd-resume.service >/dev/null 2>&1 || true
+    fi
+fi
 
 %files
 %{_bindir}/hexagonrpcd

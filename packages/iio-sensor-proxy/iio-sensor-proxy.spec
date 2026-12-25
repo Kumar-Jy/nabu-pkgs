@@ -1,12 +1,24 @@
 Name:           iio-sensor-proxy
 Version:        3.9
-Release:        1.nabu3%{?dist}
+Release:        7%{?dist}
 Summary:        IIO accelerometer sensor to input device proxy (with Snapdragon SSC support)
 License:        GPL-3.0-or-later
 URL:            https://gitlab.freedesktop.org/hadess/iio-sensor-proxy
 
-Requires:       libssc >= 0.4.4-2
+BuildRequires:  git
+BuildRequires:  meson
+BuildRequires:  ninja-build
+BuildRequires:  gcc
+BuildRequires:  pkgconf-pkg-config
+BuildRequires:  glib2-devel
+BuildRequires:  libgudev-devel
+BuildRequires:  polkit-devel
+BuildRequires:  systemd-devel
+BuildRequires:  libssc >= 0.4.4-3
+Requires:       libssc >= 0.4.4-3
 Requires:       polkit
+Requires(post): systemd
+Requires(postun): systemd
 
 %description
 IIO accelerometer sensor to input device proxy with Snapdragon SSC support
@@ -40,6 +52,7 @@ ninja -C build
 %install
 cd src
 DESTDIR=%{buildroot} ninja -C build install
+install -Dm644 %{_sourcedir}/ChangeLog %{buildroot}%{_docdir}/%{name}/ChangeLog
 RULES="%{buildroot}%{_udevrulesdir}/80-iio-sensor-proxy.rules"
 if grep -q 'fastrpc-adsp.*ssc-accel' "$RULES"; then
     echo "ERROR: ADSP must not be tagged as an accelerometer" >&2
@@ -50,7 +63,20 @@ if ! grep -q 'fastrpc-sdsp.*ssc-light.*ssc-compass.*ssc-proximity' "$RULES"; the
     exit 1
 fi
 
+%post
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart iio-sensor-proxy.service >/dev/null 2>&1 || true
+fi
+
+%postun
+if [ -d /run/systemd/system ]; then
+    systemctl daemon-reload >/dev/null 2>&1 || true
+    systemctl try-restart iio-sensor-proxy.service >/dev/null 2>&1 || true
+fi
+
 %files
+%doc %{_docdir}/%{name}/ChangeLog
 %{_bindir}/*
 %{_libexecdir}/*
 %{_unitdir}/*

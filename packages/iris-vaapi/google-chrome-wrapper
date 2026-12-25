@@ -1,5 +1,6 @@
 #!/bin/sh
 export LIBVA_DRIVER_NAME="${LIBVA_DRIVER_NAME:-iris}"
+export VPU_VULKAN_COPY="${VPU_VULKAN_COPY:-1}"
 
 # Search for the real Google Chrome executable outside /usr/local/bin
 REAL_BIN=""

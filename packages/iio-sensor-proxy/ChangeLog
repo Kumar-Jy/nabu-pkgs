@@ -1,0 +1,20 @@
+2026-12-23 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+	* 3.9-6:
+	- SSC Accel: Drive orientation from libssc's 5 Hz fused rotation vector ("gravity"
+	  signal, requires libssc>=0.4.4-3) instead of streaming raw 26 Hz accelerometer
+	  reports over QRTR/libqmi, reducing service CPU and AP wakeups (credit: CFM880)
+
+2026-10-07 Kumar-Jy <20044626+Kumar-Jy@users.noreply.github.com>
+	* 3.9-5:
+	- SSC Proximity: Tag FastRPC devices as 'ssc-proximity' so the driver is probed at all
+	- SSC Proximity: nabu has no standard 'proximity' datatype; fall back to the Xiaomi
+	  'sar_algo_1' sensor and decode its near/far state (first float, 1.0 = near)
+	- HasProximity now reports true; ProximityNear tracks the ADUX1050 SAR algorithm output
+
+2026-09-30 Kumar <kumar@nabu>
+	* 3.9-4:
+	- SSC: Implement discovery retry timer so daemon stays alive instead of hitting systemd start limit
+	- D-Bus: Allow broadcast signals (destination_bus_name == NULL) for KWin and desktop listeners
+	- Queueing: Initialize delayed invocations early to eliminate race condition when claimed before discovery
+	- Systemd: Protect against restart crash limits on slow SLPI/FastRPC boot
+	- Changelog: Add interactive in-terminal update notifications and package changelog

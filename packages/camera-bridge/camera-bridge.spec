@@ -1,6 +1,6 @@
 Name:           camera-bridge
 Version:        1.1.0
-Release:        4%{?dist}
+Release:        6%{?dist}
 Summary:        V4L2 loopback camera bridge for Xiaomi Pad 5 (nabu)
 License:        MIT
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -9,10 +9,12 @@ BuildArch:      noarch
 Requires:       gstreamer1
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good
-Requires:       gstreamer1-plugin-libcamera
-Requires:       libcamera
+Requires:       libcamera-gstreamer
+Requires:       libcamera-ipa
 Requires:       v4l-utils
 Recommends:     v4l2loopback
+Requires(post): systemd
+Requires(preun): systemd
 
 %description
 Zero-config V4L2 loopback bridge exposing Xiaomi Pad 5 (nabu) front and back
@@ -27,6 +29,16 @@ install -Dm644 %{_sourcedir}/nabu-v4l2loopback-load.conf %{buildroot}%{_modulesl
 install -Dm644 %{_sourcedir}/99-nabu-camera-loopback.rules %{buildroot}%{_udevrulesdir}/99-nabu-camera-loopback.rules
 install -Dm644 %{_sourcedir}/README.md %{buildroot}%{_docdir}/%{name}/README.md
 install -Dm644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
+
+%post
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl --root=/ --global enable nabu-camera-manager.service >/dev/null 2>&1 || true
+fi
+
+%preun
+if [ $1 -eq 0 ] && command -v systemctl >/dev/null 2>&1; then
+    systemctl --root=/ --global disable nabu-camera-manager.service >/dev/null 2>&1 || true
+fi
 
 %files
 %license %{_licensedir}/%{name}/LICENSE
