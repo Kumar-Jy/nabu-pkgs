@@ -42,8 +42,9 @@ jobs:
         run: |
           chmod +x .github/scripts/*.py
           # Stable track only. RPM kernel packages share a single name
-          # ("kernel"), so a 7.4 RC in this repository would upgrade every
-          # Fedora user onto an RC kernel. The RC track is arch-only.
+          # ("kernel"), so a 7.4 kernel in this repository would upgrade every
+          # Fedora user onto that track. The 7.4 track is published separately
+          # to the opt-in `fedora-7.4` release.
           python3 .github/scripts/import-kernel-rpm.py \
             --repo "Kumar-Jy/linux" \
             --branch "nabu/7.3.y" \
@@ -54,17 +55,25 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          if compgen -G "rpm-repo/kernel-*.rpm" >/dev/null || compgen -G "rpm-repo/linux-*.rpm" >/dev/null; then
+          if compgen -G "rpm-repo/kernel-[0-9]*.aarch64.rpm" >/dev/null; then
             echo "Kernel RPMs already staged"
-            exit 0
+          else
+            echo "::warning::No kernel imported; reusing published stable kernel RPMs if available"
+            gh release download fedora \
+              --repo "${{ github.repository }}" \
+              --pattern '*.rpm' \
+              --dir rpm-repo \
+              --clobber \
+              || echo "::warning::No published kernel RPMs to reuse"
           fi
-          echo "::warning::No kernel imported; reusing published kernel RPMs if available"
-          gh release download fedora \
-            --repo "${{ github.repository }}" \
-            --pattern '*.rpm' \
-            --dir rpm-repo \
-            --clobber \
-            || echo "::warning::No published kernel RPMs to reuse"
+          for pattern in 'kernel-[0-9]*.aarch64.rpm' \
+                         'kernel-devel-[0-9]*.aarch64.rpm' \
+                         'kernel-headers-[0-9]*.aarch64.rpm'; do
+            compgen -G "rpm-repo/$pattern" >/dev/null || {
+              echo "ERROR: missing staged kernel RPM matching $pattern" >&2
+              exit 1
+            }
+          done
 
       - name: Build Device RPM Packages
         run: |
@@ -74,13 +83,17 @@ jobs:
             -w /work \
             registry.fedoraproject.org/fedora:45 \
             bash -c '
+              set -euo pipefail
               dnf install -y rpm-build rpmdevtools gcc gcc-c++ make binutils patch \
                 meson ninja-build pkgconf-pkg-config git curl python3-devel \
                 glib2-devel libqmi-devel libqrtr-glib-devel protobuf-c-devel \
                 protobuf-c-compiler libgudev-devel polkit-devel libnotify \
                 libva-devel libdrm-devel vulkan-loader-devel vulkan-headers \
-                systemd-devel systemd-rpm-macros tar xz || exit 1
-              bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
+                systemd-devel systemd-rpm-macros kmod cpio tar xz || exit 1
+              KERNEL_RELEASE=$(bash ./.github/scripts/prepare-kernel-headers.sh /work/rpm-repo)
+              echo "==> Staged kernel headers for: $KERNEL_RELEASE"
+              NABU_KERNEL_RELEASE="$KERNEL_RELEASE" \
+                bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
             '
 
       - name: Generate DNF Metadata

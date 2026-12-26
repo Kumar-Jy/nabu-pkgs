@@ -8,8 +8,8 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.10**). |
-| **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules. |
+| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.10**). The separate opt-in `fedora-7.4` repository publishes the **7.4.0** kernel (`7.4.0-krjy`). |
+| **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules matched to the staged kernel release. |
 
 ---
 
@@ -26,7 +26,8 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 | **`torch`** | Metapackage that installs `nabu-torch` for users who prefer the short package name. |
 | **`nabu-pmac`** | Derives a permanent, deterministic Wi-Fi MAC address from the SoC serial number to prevent random MAC changes across reboots. |
 | **`camera-studio`** | Full-fledged GTK4 / Libadwaita camera studio with real-time tablet orientation tracking, VCM autofocus control (tap-to-focus, slider, presets), manual exposure and gain adjustment, color presets, photo & video recording, and built-in photo gallery. |
-| **`camera-bridge`** | Zero-config V4L2 loopback bridge exposing the Nabu front and back cameras (`Nabu Front Camera` / `Nabu Back Camera`) to any V4L2/WebRTC app, with automatic camera switching, orientation handling, and login autostart. |
+| **`camera-bridge`** | Zero-config V4L2 loopback bridge exposing the Nabu front and back cameras (`Nabu Front Camera` / `Nabu Back Camera`) to any V4L2/WebRTC app, with automatic camera switching, orientation handling, and login autostart. Requires `v4l2loopback`. |
+| **`v4l2loopback`** | Out-of-tree V4L2 loopback kernel module (0.15.4) built against the exact staged nabu Fedora kernel release; installed under `/usr/lib/modules/<kernel-release>/extra/` and required by `camera-bridge`. |
 
 ---
 
@@ -67,9 +68,16 @@ sudo dnf install -y \
   nabu-autobrightness \
   camera-studio \
   camera-bridge \
+  v4l2loopback \
   nabu-torch \
   nabu-pmac
 
 # Upgrade installed kernel and system packages
 sudo dnf upgrade
 ```
+
+### Opt-in Linux 7.4 track
+
+For the separate 7.4 repository (`7.4.0-krjy`), use the `fedora-7.4` release URL
+instead of the stable `fedora` URL and disable the stable `[nabu]` repo while
+testing. See the root `README.md` for the `nabu-7.4.repo` example.

@@ -27,6 +27,8 @@ camera-bridge stop
 
 ## Notes
 
+- `camera-bridge` requires the `v4l2loopback` RPM, which provides the kernel
+  module built for the exact installed nabu Fedora kernel release.
 - Both cameras are exposed at `1280x960` (`YUYV`, `30fps`) and follow the tablet
   orientation automatically via `iio-sensor-proxy`.
 - Portrait frames use side borders; landscape frames use the full 4:3 frame.

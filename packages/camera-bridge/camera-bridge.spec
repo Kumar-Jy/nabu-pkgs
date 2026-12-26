@@ -1,6 +1,6 @@
 Name:           camera-bridge
 Version:        1.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        V4L2 loopback camera bridge for Xiaomi Pad 5 (nabu)
 License:        MIT
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -12,7 +12,8 @@ Requires:       gstreamer1-plugins-good
 Requires:       libcamera-gstreamer
 Requires:       libcamera-ipa
 Requires:       v4l-utils
-Recommends:     v4l2loopback
+# Required (not weak) because the Fedora rootfs build uses install_weak_deps=False.
+Requires:       v4l2loopback
 Requires(post): systemd
 Requires(preun): systemd
 
