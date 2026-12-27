@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/bash
 # Keep two V4L2 loopback cameras available and hand the single Nabu camera
 # pipeline to whichever device an application opens.
 set -uo pipefail
@@ -13,7 +13,9 @@ V4L2CTL=/usr/bin/v4l2-ctl
 FIND=/usr/bin/find
 BUSCTL=/usr/bin/busctl
 
-POLL_INTERVAL=0.4
+# Polling runs a /proc scan per cycle; 1s keeps camera startup responsive
+# without burning a third of a core on constant fd rescans.
+POLL_INTERVAL=1.0
 IDLE_GRACE=4
 # libcamera needs a moment to release the ISP links before the other sensor
 # can be started.
@@ -199,18 +201,23 @@ restart_real() {
     real_pid=$started_pid
 }
 
-# True when a process other than our own producers has the device open.
-consumer_open() {
-    local dev=$1 path pid
+# Mark which loopback devices a process other than our own producers has open.
+# Scan /proc once for both devices per polling cycle instead of twice.
+scan_consumers() {
+    local path pid target
     while IFS= read -r path; do
         pid=${path#/proc/}
         pid=${pid%%/*}
         [ "$pid" = "$front_ph_pid" ] && continue
         [ "$pid" = "$back_ph_pid" ] && continue
         [ "$pid" = "$real_pid" ] && continue
-        return 0
-    done < <("$FIND" /proc/[0-9]*/fd -lname "$dev" -print 2>/dev/null)
-    return 1
+        target=$(readlink "$path" 2>/dev/null) || continue
+        case "$target" in
+            "$FRONT_DEV") front_open=1 ;;
+            "$BACK_DEV") back_open=1 ;;
+        esac
+    done < <("$FIND" /proc/[0-9]*/fd \
+        \( -lname "$FRONT_DEV" -o -lname "$BACK_DEV" \) -print 2>/dev/null)
 }
 
 restore_placeholder() {
@@ -323,8 +330,7 @@ while :; do
 
     front_open=0
     back_open=0
-    consumer_open "$FRONT_DEV" && front_open=1
-    consumer_open "$BACK_DEV" && back_open=1
+    scan_consumers
 
     if [ "$front_open" = 1 ] && [ "$prev_front" = 0 ]; then
         last_open=front

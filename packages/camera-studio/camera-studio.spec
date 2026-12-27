@@ -1,6 +1,6 @@
 Name:           camera-studio
 Version:        1.0.6
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Full-fledged camera and video studio for Xiaomi Pad 5 (nabu)
 License:        MIT
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -18,6 +18,7 @@ Requires:       gstreamer1-plugins-ugly-free
 Requires:       gstreamer1-plugin-gtk4
 Requires:       libcamera-gstreamer
 Requires:       libcamera-ipa
+Requires:       libcamera-tools
 Requires:       v4l-utils
 Requires:       iio-sensor-proxy
 Requires:       hicolor-icon-theme

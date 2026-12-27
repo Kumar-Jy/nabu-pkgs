@@ -1,6 +1,6 @@
 Name:           camera-bridge
 Version:        1.1.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        V4L2 loopback camera bridge for Xiaomi Pad 5 (nabu)
 License:        MIT
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -15,7 +15,6 @@ Requires:       v4l-utils
 # Required (not weak) because the Fedora rootfs build uses install_weak_deps=False.
 Requires:       v4l2loopback
 Requires(post): systemd
-Requires(preun): systemd
 
 %description
 Zero-config V4L2 loopback bridge exposing Xiaomi Pad 5 (nabu) front and back
@@ -33,11 +32,6 @@ install -Dm644 %{_sourcedir}/LICENSE %{buildroot}%{_licensedir}/%{name}/LICENSE
 
 %post
 if command -v systemctl >/dev/null 2>&1; then
-    systemctl --root=/ --global enable nabu-camera-manager.service >/dev/null 2>&1 || true
-fi
-
-%preun
-if [ $1 -eq 0 ] && command -v systemctl >/dev/null 2>&1; then
     systemctl --root=/ --global disable nabu-camera-manager.service >/dev/null 2>&1 || true
 fi
 

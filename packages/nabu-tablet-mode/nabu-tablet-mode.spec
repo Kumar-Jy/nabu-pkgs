@@ -1,6 +1,6 @@
 Name:           nabu-tablet-mode
 Version:        1.0.0
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        Tablet mode, keyboard, and sensor recovery daemons for Xiaomi Pad 5 (nabu)
 License:        GPL-2.0-only AND GPL-2.0-or-later
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
