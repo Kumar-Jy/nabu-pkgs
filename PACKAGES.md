@@ -8,7 +8,7 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.10**). The separate opt-in `fedora-7.4` repository publishes the **7.4.0** kernel (`7.4.0-krjy`). |
+| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.11**). The separate opt-in `fedora-7.4` repository publishes the **7.4.0** kernel (`7.4.0-krjy`). |
 | **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules matched to the staged kernel release. |
 
 ---
