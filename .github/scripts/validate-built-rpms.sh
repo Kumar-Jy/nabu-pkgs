@@ -70,22 +70,24 @@ if rpm -qp --recommends "$CAMERA_RPM" 2>/dev/null | grep -qx 'v4l2loopback'; the
     exit 1
 fi
 
-rpm -qp --requires "$KEYBOARD_RPM" | grep -qx plasma-keyboard || {
+keyboard_requires=$(rpm -qp --requires "$KEYBOARD_RPM")
+grep -qx plasma-keyboard <<<"$keyboard_requires" || {
     echo "ERROR: $KEYBOARD_RPM does not require plasma-keyboard" >&2
     exit 1
 }
+keyboard_files=$(rpm -qlp "$KEYBOARD_RPM")
 for f in /usr/local/bin/plasma-keyboard-nabu \
          /usr/local/share/applications/org.kde.plasma.keyboard.nabu.desktop \
          /usr/local/share/plasma/keyboard/layouts/en_US/main.qml \
          /usr/local/share/plasma/keyboard/layouts/th_TH/main.qml \
          /usr/local/share/plasma/keyboard/layouts/hi_IN/main.qml \
          /usr/local/share/plasma/keyboard/layouts/hi_IN_inscript/main.qml; do
-    rpm -qlp "$KEYBOARD_RPM" | grep -qx "$f" || {
+    grep -qxF "$f" <<<"$keyboard_files" || {
         echo "ERROR: $KEYBOARD_RPM is missing $f" >&2
         exit 1
     }
 done
-if rpm -qlp "$KEYBOARD_RPM" | grep -Fq '*'; then
+if grep -Fq '*' <<<"$keyboard_files"; then
     echo "ERROR: $KEYBOARD_RPM contains unexpanded glob entries" >&2
     exit 1
 fi
