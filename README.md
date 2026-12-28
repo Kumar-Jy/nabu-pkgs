@@ -59,8 +59,7 @@ Fedora installer workflow consumes this track by selecting `kernel_track: 7.4`.
 
 ## 🛠 Repository Structure
 
-* **`.github/workflows/fedora-repo.yml`:** Automated stable 7.3 workflow that imports kernel RPMs, stages matching headers, builds device RPMs, validates the built `v4l2loopback` module against the exact kernel, generates DNF `repodata`, and publishes to the `fedora` GitHub Release.
-* **`.github/workflows/fedora-7.4-repo.yml`:** Separate opt-in 7.4 workflow pinned to CI run `52091646322` / commit `8b3eea9b785218a8d5dc01c1a6a7dff8e705204a` and kernel release `7.4.0-krjy`; publishes only to the `fedora-7.4` GitHub Release.
+* **`.github/workflows/fedora-repo.yml`:** Shared Fedora workflow. Pushes build the stable 7.3 track to the `fedora` release; manual dispatch accepts `kernel_track: 7.4` to build the opt-in 7.4 track (pinned to CI run `52091646322` / commit `8b3eea9b785218a8d5dc01c1a6a7dff8e705204a` and kernel release `7.4.0-krjy`) to the `fedora-7.4` release.
 * **`.github/scripts/import-kernel-rpm.py`:** Imports Fedora kernel, `kernel-devel`, and `kernel-headers` RPMs from `Kumar-Jy/linux` releases or CI artifacts, with optional pinned `--run-id`, `--commit`, and `--expect-kernel-release` verification.
 * **`.github/scripts/prepare-kernel-headers.sh`:** Installs the exact matching `kernel-devel`/`kernel-headers` RPMs inside the Fedora build container.
 * **`.github/scripts/build-rpm-packages.sh`:** Builds device RPMs against the resolved kernel uname release and validates `v4l2loopback`.

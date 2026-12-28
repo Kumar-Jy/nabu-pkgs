@@ -3,10 +3,17 @@ name: Fedora DNF Repository
 on:
   workflow_dispatch:
     inputs:
+      kernel_track:
+        type: choice
+        default: "7.3"
+        options:
+          - "7.3"
+          - "7.4"
+        description: "Kernel track to publish (7.3 = stable fedora, 7.4 = opt-in fedora-7.4)"
       import_kernel:
         type: boolean
         default: true
-        description: "Import latest available linux-nabu .rpm from Kumar-Jy/linux"
+        description: "Import linux-nabu .rpm for selected kernel track from Kumar-Jy/linux"
       clean_stale_assets:
         type: boolean
         default: true
@@ -18,6 +25,12 @@ on:
 permissions:
   contents: write
 
+env:
+  # Pinned 7.4 track (update when the 7.4 kernel CI run changes)
+  KERNEL_RUN_ID: "52091646322"
+  KERNEL_COMMIT: 8b3eea9b785218a8d5dc01c1a6a7dff8e705204a
+  KERNEL_RELEASE: 7.4.0-krjy
+
 jobs:
   build-and-publish:
     name: Build & Publish Fedora Repository
@@ -25,6 +38,25 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
+
+      - name: Resolve Kernel Track
+        id: track
+        run: |
+          TRACK="7.3"
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.kernel_track }}" = "7.4" ]; then
+            TRACK="7.4"
+          fi
+          if [ "$TRACK" = "7.4" ]; then
+            echo "track=7.4" >> "$GITHUB_OUTPUT"
+            echo "release_tag=fedora-7.4" >> "$GITHUB_OUTPUT"
+            echo "release_title=Xiaomi Pad 5 Fedora 7.4 DNF Repository (Opt-in)" >> "$GITHUB_OUTPUT"
+            echo "expected_kernel_release=$KERNEL_RELEASE" >> "$GITHUB_OUTPUT"
+          else
+            echo "track=7.3" >> "$GITHUB_OUTPUT"
+            echo "release_tag=fedora" >> "$GITHUB_OUTPUT"
+            echo "release_title=Xiaomi Pad 5 Fedora DNF Repository" >> "$GITHUB_OUTPUT"
+            echo "expected_kernel_release=" >> "$GITHUB_OUTPUT"
+          fi
 
       - name: Install Host Tools
         run: |
@@ -34,32 +66,47 @@ jobs:
       - name: Create Repo Staging Directory
         run: mkdir -p rpm-repo
 
-      - name: Import Kernel RPM Packages
-        if: github.event_name == 'push' || inputs.import_kernel
-        id: import_kernel
+      - name: Import Stable 7.3 Kernel RPM Packages
+        if: (github.event_name == 'push' || inputs.import_kernel) && steps.track.outputs.track == '7.3'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x .github/scripts/*.py
-          # Stable track only. RPM kernel packages share a single name
-          # ("kernel"), so a 7.4 kernel in this repository would upgrade every
-          # Fedora user onto that track. The 7.4 track is published separately
-          # to the opt-in `fedora-7.4` release.
+          # RPM kernel packages share a single name ("kernel"), so the stable
+          # 7.3 and opt-in 7.4 tracks must be published to separate releases.
           python3 .github/scripts/import-kernel-rpm.py \
             --repo "Kumar-Jy/linux" \
             --branch "nabu/7.3.y" \
             --pkgver "7.3" \
             --output-dir rpm-repo || echo "Kernel import failed or not found, continuing."
 
+      - name: Import Pinned 7.4 Kernel RPM Packages
+        if: (github.event_name == 'push' || inputs.import_kernel) && steps.track.outputs.track == '7.4'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          chmod +x .github/scripts/*.py
+          python3 .github/scripts/import-kernel-rpm.py \
+            --repo "Kumar-Jy/linux" \
+            --branch "nabu/7.4.y" \
+            --pkgver "7.4" \
+            --run-id "$KERNEL_RUN_ID" \
+            --commit "$KERNEL_COMMIT" \
+            --expect-kernel-release "$KERNEL_RELEASE" \
+            --output-dir rpm-repo || {
+              echo "::warning::Pinned 7.4 CI artifact import failed; trying published 7.4 release"
+            }
+
       - name: Reuse Published Kernel Packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.track.outputs.release_tag }}
         run: |
           if compgen -G "rpm-repo/kernel-[0-9]*.aarch64.rpm" >/dev/null; then
             echo "Kernel RPMs already staged"
           else
-            echo "::warning::No kernel imported; reusing published stable kernel RPMs if available"
-            gh release download fedora \
+            echo "::warning::No kernel imported; reusing published ${RELEASE_TAG} kernel RPMs if available"
+            gh release download "$RELEASE_TAG" \
               --repo "${{ github.repository }}" \
               --pattern '*.rpm' \
               --dir rpm-repo \
@@ -76,11 +123,14 @@ jobs:
           done
 
       - name: Build Device RPM Packages
+        env:
+          EXPECTED_KERNEL_RELEASE: ${{ steps.track.outputs.expected_kernel_release }}
         run: |
           chmod +x .github/scripts/*.sh .github/scripts/*.py 2>/dev/null || true
           podman run --rm \
             -v "$PWD:/work" \
             -w /work \
+            -e EXPECTED_KERNEL_RELEASE="$EXPECTED_KERNEL_RELEASE" \
             registry.fedoraproject.org/fedora:45 \
             bash -c '
               set -euo pipefail
@@ -96,7 +146,12 @@ jobs:
                 kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel \
                 kf6-kconfig-devel kf6-kcrash-devel libplasma-devel \
                 libxkbcommon-devel wayland-devel wayland-protocols-devel || exit 1
-              KERNEL_RELEASE=$(bash ./.github/scripts/prepare-kernel-headers.sh /work/rpm-repo)
+              if [ -n "${EXPECTED_KERNEL_RELEASE:-}" ]; then
+                KERNEL_RELEASE=$(bash ./.github/scripts/prepare-kernel-headers.sh \
+                  /work/rpm-repo "$EXPECTED_KERNEL_RELEASE")
+              else
+                KERNEL_RELEASE=$(bash ./.github/scripts/prepare-kernel-headers.sh /work/rpm-repo)
+              fi
               echo "==> Staged kernel headers for: $KERNEL_RELEASE"
               NABU_KERNEL_RELEASE="$KERNEL_RELEASE" \
                 bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
@@ -109,12 +164,42 @@ jobs:
       - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.track.outputs.release_tag }}
+          RELEASE_TITLE: ${{ steps.track.outputs.release_title }}
+          KERNEL_TRACK: ${{ steps.track.outputs.track }}
         run: |
-          TAG="fedora"
+          TAG="$RELEASE_TAG"
           REPO="${{ github.repository }}"
-          TITLE="Xiaomi Pad 5 Fedora DNF Repository"
+          TITLE="$RELEASE_TITLE"
+          if [ "$KERNEL_TRACK" = "7.4" ]; then
+            cat > release-notes.md << EOF
+          # Fedora 7.4 DNF Repository for Xiaomi Pad 5 (nabu) — Opt-in Track
 
-          cat > release-notes.md << 'EOF'
+          This is the **separate opt-in Linux 7.4 repository** (\`$KERNEL_RELEASE\`).
+          It is independent from the stable 7.3 \`fedora\` release and is never added
+          to the stable repository automatically.
+
+          ## How to Add This Repository to Fedora
+
+          Create \`/etc/yum.repos.d/nabu-7.4.repo\`:
+
+          \`\`\`ini
+          [nabu-7.4]
+          name=Xiaomi Pad 5 (nabu) Fedora 7.4 Opt-in Repository
+          baseurl=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/$TAG/
+          enabled=1
+          gpgcheck=0
+          \`\`\`
+
+          Disable the stable \`[nabu]\` repository while using this opt-in track.
+          The Fedora installer workflow supports this track with \`kernel_track: 7.4\`.
+
+          - **Kernel release:** \`$KERNEL_RELEASE\`
+          - **Pinned CI run:** \`$KERNEL_RUN_ID\`
+          - **Pinned commit:** \`$KERNEL_COMMIT\`
+          EOF
+          else
+            cat > release-notes.md << 'EOF'
           # Fedora DNF Repository for Xiaomi Pad 5 (nabu)
 
           ## How to Add This Repository to Fedora
@@ -129,6 +214,7 @@ jobs:
           gpgcheck=0
           ```
           EOF
+          fi
 
           if ! gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "$REPO" --title "$TITLE" --notes-file release-notes.md
