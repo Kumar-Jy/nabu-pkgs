@@ -8,6 +8,7 @@ KERNEL_RELEASE="${2:?kernel release argument is required}"
 shopt -s nullglob
 v4l2_rpms=("$REPO_DIR"/v4l2loopback-[0-9]*.rpm)
 camera_rpms=("$REPO_DIR"/camera-bridge-[0-9]*.rpm)
+keyboard_rpms=("$REPO_DIR"/plasma-keyboard-full-layout-[0-9]*.aarch64.rpm)
 if [ "${#v4l2_rpms[@]}" -eq 0 ]; then
     echo "ERROR: v4l2loopback RPM was not built" >&2
     exit 1
@@ -16,11 +17,17 @@ if [ "${#camera_rpms[@]}" -eq 0 ]; then
     echo "ERROR: camera-bridge RPM was not built" >&2
     exit 1
 fi
+if [ "${#keyboard_rpms[@]}" -eq 0 ]; then
+    echo "ERROR: plasma-keyboard-full-layout RPM was not built" >&2
+    exit 1
+fi
 
 mapfile -t sorted_v4l2 < <(printf '%s\n' "${v4l2_rpms[@]}" | sort -V)
 mapfile -t sorted_camera < <(printf '%s\n' "${camera_rpms[@]}" | sort -V)
+mapfile -t sorted_keyboard < <(printf '%s\n' "${keyboard_rpms[@]}" | sort -V)
 V4L2_RPM="${sorted_v4l2[-1]}"
 CAMERA_RPM="${sorted_camera[-1]}"
+KEYBOARD_RPM="${sorted_keyboard[-1]}"
 V4L2_MODULE_PATH="/usr/lib/modules/${KERNEL_RELEASE}/extra/v4l2loopback.ko"
 
 rpm -qp --requires "$V4L2_RPM" | grep -qx "kernel-${KERNEL_RELEASE}" || {
@@ -63,4 +70,24 @@ if rpm -qp --recommends "$CAMERA_RPM" 2>/dev/null | grep -qx 'v4l2loopback'; the
     exit 1
 fi
 
-echo "==> Validated $(basename "$V4L2_RPM") for $KERNEL_RELEASE and $(basename "$CAMERA_RPM")"
+rpm -qp --requires "$KEYBOARD_RPM" | grep -qx plasma-keyboard || {
+    echo "ERROR: $KEYBOARD_RPM does not require plasma-keyboard" >&2
+    exit 1
+}
+for f in /usr/local/bin/plasma-keyboard-nabu \
+         /usr/local/share/applications/org.kde.plasma.keyboard.nabu.desktop \
+         /usr/local/share/plasma/keyboard/layouts/en_US/main.qml \
+         /usr/local/share/plasma/keyboard/layouts/th_TH/main.qml \
+         /usr/local/share/plasma/keyboard/layouts/hi_IN/main.qml \
+         /usr/local/share/plasma/keyboard/layouts/hi_IN_inscript/main.qml; do
+    rpm -qlp "$KEYBOARD_RPM" | grep -qx "$f" || {
+        echo "ERROR: $KEYBOARD_RPM is missing $f" >&2
+        exit 1
+    }
+done
+if rpm -qlp "$KEYBOARD_RPM" | grep -Fq '*'; then
+    echo "ERROR: $KEYBOARD_RPM contains unexpanded glob entries" >&2
+    exit 1
+fi
+
+echo "==> Validated $(basename "$V4L2_RPM") for $KERNEL_RELEASE, $(basename "$CAMERA_RPM"), and $(basename "$KEYBOARD_RPM")"

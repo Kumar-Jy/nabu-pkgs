@@ -24,7 +24,8 @@ Then refresh the package cache and install or upgrade:
 sudo dnf makecache
 sudo dnf install xiaomi-nabu-alsa xiaomi-nabu-firmware libssc hexagonrpcd \
   iio-sensor-proxy iris-vaapi nabu-tablet-mode nabu-autobrightness \
-  camera-studio camera-bridge v4l2loopback nabu-torch nabu-pmac
+  camera-studio camera-bridge v4l2loopback nabu-torch nabu-pmac \
+  plasma-keyboard-full-layout
 sudo dnf upgrade
 ```
 

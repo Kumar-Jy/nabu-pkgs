@@ -31,6 +31,14 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 ---
 
+## ⌨️ On-Screen Keyboard
+
+| Package | Description |
+| :--- | :--- |
+| **`plasma-keyboard-full-layout`** | Full-size, two-page Plasma Keyboard layouts (en_US plus 30 locales, including Thai and both Hindi layouts) with working modifier chords and a globe language key. Installs under `/usr/local` as an add-on without replacing stock `plasma-keyboard`. |
+
+---
+
 ## 🔊 Audio & Firmware
 
 | Package | Description |
@@ -70,7 +78,8 @@ sudo dnf install -y \
   camera-bridge \
   v4l2loopback \
   nabu-torch \
-  nabu-pmac
+  nabu-pmac \
+  plasma-keyboard-full-layout
 
 # Upgrade installed kernel and system packages
 sudo dnf upgrade

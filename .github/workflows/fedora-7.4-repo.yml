@@ -94,7 +94,13 @@ jobs:
                 glib2-devel libqmi-devel libqrtr-glib-devel protobuf-c-devel \
                 protobuf-c-compiler libgudev-devel polkit-devel libnotify \
                 libva-devel libdrm-devel vulkan-loader-devel vulkan-headers \
-                systemd-devel systemd-rpm-macros kmod cpio tar xz || exit 1
+                systemd-devel systemd-rpm-macros kmod cpio tar xz gzip \
+                cmake extra-cmake-modules gettext \
+                qt6-qtbase-devel qt6-qtbase-private-devel qt6-qtdeclarative-devel \
+                qt6-qtvirtualkeyboard-devel qt6-qtwayland-devel \
+                kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel \
+                kf6-kconfig-devel kf6-kcrash-devel libplasma-devel \
+                libxkbcommon-devel wayland-devel wayland-protocols-devel || exit 1
               STAGED_KERNEL_RELEASE=$(bash ./.github/scripts/prepare-kernel-headers.sh \
                 /work/rpm-repo "$EXPECTED_KERNEL_RELEASE")
               echo "==> Staged 7.4 kernel headers for: $STAGED_KERNEL_RELEASE"
