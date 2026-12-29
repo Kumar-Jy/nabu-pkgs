@@ -1,0 +1,119 @@
+--- a/src/decode.c
++++ b/src/decode.c
+@@ -34,7 +34,7 @@
+  *   - the client was idle long enough that a user seek is the likely cause.
+  * Every boundary drains and reopens the firmware session while preserving the
+  * monotonically increasing private timestamp epoch across the restart. */
+-#define VPU_STREAM_IDLE_NS	100000000ULL
++#define VPU_STREAM_IDLE_NS	500000000ULL
+ 
+ /* Idle threshold before a random-access picture is suspected to be a seek.
+  * Configurable in milliseconds with VPU_STREAM_IDLE_MS for tuning or tests. */
+@@ -364,7 +364,6 @@
+ 	uint64_t stats_h264_async;
+ 	uint64_t stats_direct_frames;
+ 	uint64_t last_submit_ns;
+-	int vp9_seek_barrier;
+ 	uint8_t vp9_release_au[2];
+ 	size_t vp9_release_len;
+ 	int force_h264_sync_end;
+@@ -885,7 +884,6 @@
+ 	ctx->second_field = 0;
+ 	ctx->field_ts = 0;
+ 	ctx->last_submit_ns = 0;
+-	ctx->vp9_seek_barrier = 0;
+ 	vpu_codec_reset_session(ctx->codec_adapter);
+ }
+ 
+@@ -1858,8 +1856,6 @@
+ 	 * backings: any surface not re-decoded in the new epoch is stale. */
+ 	if (ctx->codec != VPU_CODEC_VP9)
+ 		surfs_begin_epoch(ctx->surfs);
+-	ctx->vp9_seek_barrier = ctx->codec == VPU_CODEC_VP9 &&
+-		(ctx->platform_quirks & VPU_PLATFORM_QUIRK_VP9_RELEASE_AU);
+ 	DBG("[seek] old session complete codec=0x%x; restart at seq=%llu\n",
+ 	    ctx->codec, (unsigned long long)ctx->seq);
+ 	return 0;
+@@ -2029,7 +2025,6 @@
+ 	struct vpu_codec_access_unit codec_unit;
+ 	const uint8_t *au;
+ 	int random_access;
+-	int vp9_barrier_submitted = 0;
+ 	uint64_t end_start = ctx->stats_enabled ? monotonic_ns() : 0;
+ 	size_t au_len;
+ 	int ret;
+@@ -2262,43 +2257,6 @@
+ 		    (unsigned long long)ctx->seq, ctx->current_target);
+ 		ctx->seq++;
+ 	}
+-	/* The seek key frame above is complete before EndPicture returns, but VPU5
+-	 * would hold the immediately following real inter frame.  ANGLE can sample
+-	 * its exported target before the next Chrome decode call and briefly expose
+-	 * the target's pre-seek pixels.  One show_existing_frame AU pushes that first
+-	 * inter frame out without decoding a duplicate or changing VP9 references. */
+-	if (ctx->codec == VPU_CODEC_VP9 &&
+-	    (ctx->platform_quirks & VPU_PLATFORM_QUIRK_VP9_RELEASE_AU) &&
+-	    ctx->vp9_seek_barrier && !random_access) {
+-		uint8_t show_existing[2];
+-		size_t show_existing_len;
+-		uint64_t barrier_ts = (ctx->seq + 1000) * 1000000000ULL;
+-
+-		ret = vpu_codec_build_release_access_unit(ctx->codec_adapter,
+-						   show_existing,
+-						   &show_existing_len);
+-		if (ret)
+-			return ret;
+-		for (int spin = 0; spin < 100; spin++) {
+-			while (vpu_platform_session_dequeue_input(ctx->session) == 0)
+-				;
+-			ret = vpu_platform_session_submit(ctx->session, show_existing,
+-					    show_existing_len, barrier_ts);
+-			if (ret != -EAGAIN)
+-				break;
+-			ret = drain_available(ctx);
+-			if (ret)
+-				break;
+-			vpu_platform_session_poll(ctx->session, 50);
+-		}
+-		if (ret)
+-			return ret;
+-		DBG("[vp9-seek] inter barrier seq=%llu target=%u\n",
+-		    (unsigned long long)ctx->seq, ctx->current_target);
+-		ctx->seq++;
+-		ctx->vp9_seek_barrier = 0;
+-		vp9_barrier_submitted = 1;
+-	}
+ 	/* The stateful firmware holds each frame until the next access unit
+ 	 * arrives.  Draining right after this feed makes the *previous*
+ 	 * picture's frame available so a client that syncs one picture at a
+@@ -2306,19 +2264,23 @@
+ 	ret = drain_available(ctx);
+ 	if (ret)
+ 		return ret;
++	/* The duplicate key frame above releases a random-access target before
++	 * EndPicture returns.  Do not wait for the first inter frame: the stateful
++	 * firmware holds it until the next access unit anyway, and an internal
++	 * show_existing_frame AU only emits its own CAPTURE frame instead of
++	 * releasing that held picture.  Waiting here timed out in vaEndPicture and
++	 * made Chrome drop the whole hardware decoder after a seek/idle boundary. */
+ 	if (ctx->codec == VPU_CODEC_VP9 &&
+ 	    (ctx->platform_quirks & VPU_PLATFORM_QUIRK_VP9_RELEASE_AU) &&
+-	    (random_access || vp9_barrier_submitted)) {
++	    random_access) {
+ 		ret = wait_surface_ready(ctx, ctx->current_target, 20);
+-		if (ret) {
++		if (ret == -ETIMEDOUT) {
+ 			DBG("[vp9-barrier] target=%u wait incomplete: %d\n",
+ 			    ctx->current_target, ret);
+-			/* A seek boundary is specifically protecting ANGLE from stale
+-			 * pixels.  Prefer decoder fallback to returning that surface
+-			 * before it is ready. */
+-			if (ctx->vp9_seek_barrier || vp9_barrier_submitted)
+-				return ret;
++			ret = 0;
+ 		}
++		if (ret)
++			return ret;
+ 	}
+ 
+ 	/* Chrome sends an already-exported surface to ANGLE immediately after
