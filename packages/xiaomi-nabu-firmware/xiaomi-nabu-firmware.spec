@@ -1,6 +1,6 @@
 Name:           xiaomi-nabu-firmware
 Version:        1.2
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Qualcomm and peripheral firmware for Xiaomi Pad 5 (nabu)
 License:        Proprietary
 URL:            https://github.com/Kumar-Jy/nabu-pkgs
@@ -9,6 +9,9 @@ BuildArch:      noarch
 BuildRequires:  curl
 BuildRequires:  tar
 Requires:       linux-firmware
+# Required (not weak) because linux-firmware only Recommends atheros-firmware
+# and the Fedora rootfs build uses install_weak_deps=False.
+Requires:       atheros-firmware
 
 %description
 Qualcomm Adreno, Iris, SLPI, and peripheral firmware for Xiaomi Pad 5 (nabu).
