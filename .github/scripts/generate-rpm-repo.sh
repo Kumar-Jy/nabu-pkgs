@@ -9,7 +9,7 @@ if [ ! -d "$REPO_DIR" ]; then
 fi
 
 echo "==> Generating DNF repodata in $REPO_DIR..."
-createrepo_c --update "$REPO_DIR"
+createrepo_c --update --general-compress-type gz "$REPO_DIR"
 
 echo "==> RPM repository metadata created successfully!"
 ls -lh "$REPO_DIR/repodata"

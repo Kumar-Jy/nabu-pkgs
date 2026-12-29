@@ -8,7 +8,7 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 | Package | Source | Description |
 | :--- | :--- | :--- |
-| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5 on the stable 7.3 track (currently **7.3.11**). The separate opt-in `fedora-7.4` repository publishes the **7.4.0** kernel (`7.4.0-krjy`). |
+| **`kernel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Mainline Linux kernel for SM8150 Xiaomi Pad 5. The default `stable` channel tracks **7.4** (`7.4.0-krjy`); the `lts` fallback channel tracks **7.3** (currently **7.3.11-krjy**). |
 | **`kernel-headers`** / **`kernel-devel`** | [`Kumar-Jy/linux`](https://github.com/Kumar-Jy/linux) | Kernel headers for userspace development and building on-device kernel modules matched to the staged kernel release. |
 
 ---
@@ -58,7 +58,12 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 
 ## 🛠️ Installation Commands
 
-Once the repository is configured in `/etc/yum.repos.d/nabu.repo`:
+Configure one channel in `/etc/yum.repos.d/nabu.repo`:
+
+- `stable`: `baseurl=https://kumar-jy.github.io/nabu-pkgs/stable/`
+- `lts`: `baseurl=https://kumar-jy.github.io/nabu-pkgs/lts/`
+
+Enable only one channel because track packages share names. Then:
 
 ```bash
 # Refresh package metadata
@@ -85,8 +90,6 @@ sudo dnf install -y \
 sudo dnf upgrade
 ```
 
-### Opt-in Linux 7.4 track
-
-For the separate 7.4 repository (`7.4.0-krjy`), use the `fedora-7.4` release URL
-instead of the stable `fedora` URL and disable the stable `[nabu]` repo while
-testing. See the root `README.md` for the `nabu-7.4.repo` example.
+Both channels provide the same package set; `kernel`, `kernel-headers`,
+`kernel-devel`, and `v4l2loopback` match the selected kernel track. See the root
+`README.md` for the `/etc/yum.repos.d/nabu.repo` examples.

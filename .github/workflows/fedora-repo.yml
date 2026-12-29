@@ -3,17 +3,10 @@ name: Fedora DNF Repository
 on:
   workflow_dispatch:
     inputs:
-      kernel_track:
-        type: choice
-        default: "7.3"
-        options:
-          - "7.3"
-          - "7.4"
-        description: "Kernel track to publish (7.3 = stable fedora, 7.4 = opt-in fedora-7.4)"
       import_kernel:
         type: boolean
         default: true
-        description: "Import linux-nabu .rpm for selected kernel track from Kumar-Jy/linux"
+        description: "Import linux-nabu .rpm for both kernel tracks from Kumar-Jy/linux"
       clean_stale_assets:
         type: boolean
         default: true
@@ -25,38 +18,34 @@ on:
 permissions:
   contents: write
 
-env:
-  # Pinned 7.4 track (update when the 7.4 kernel CI run changes)
-  KERNEL_RUN_ID: "52091646322"
-  KERNEL_COMMIT: 8b3eea9b785218a8d5dc01c1a6a7dff8e705204a
-  KERNEL_RELEASE: 7.4.0-krjy
-
 jobs:
   build-and-publish:
-    name: Build & Publish Fedora Repository
+    name: Build & Publish ${{ matrix.channel }} (${{ matrix.track }})
     runs-on: ubuntu-24.04-arm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Public channel names are semantic; release tags stay stable for existing links.
+          - track: "7.4"
+            channel: stable
+            release_tag: fedora-7.4
+            release_title: Xiaomi Pad 5 Fedora Stable (7.4) DNF Repository
+            import_branch: nabu/7.4.y
+            expected_kernel_release: 7.4.0-krjy
+            kernel_run_id: "52091646322"
+            kernel_commit: 8b3eea9b785218a8d5dc01c1a6a7dff8e705204a
+          - track: "7.3"
+            channel: lts
+            release_tag: fedora
+            release_title: Xiaomi Pad 5 Fedora LTS (7.3) DNF Repository
+            import_branch: nabu/7.3.y
+            expected_kernel_release: ""
+            kernel_run_id: ""
+            kernel_commit: ""
     steps:
       - name: Checkout repository
         uses: actions/checkout@v7
-
-      - name: Resolve Kernel Track
-        id: track
-        run: |
-          TRACK="7.3"
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.kernel_track }}" = "7.4" ]; then
-            TRACK="7.4"
-          fi
-          if [ "$TRACK" = "7.4" ]; then
-            echo "track=7.4" >> "$GITHUB_OUTPUT"
-            echo "release_tag=fedora-7.4" >> "$GITHUB_OUTPUT"
-            echo "release_title=Xiaomi Pad 5 Fedora 7.4 DNF Repository (Opt-in)" >> "$GITHUB_OUTPUT"
-            echo "expected_kernel_release=$KERNEL_RELEASE" >> "$GITHUB_OUTPUT"
-          else
-            echo "track=7.3" >> "$GITHUB_OUTPUT"
-            echo "release_tag=fedora" >> "$GITHUB_OUTPUT"
-            echo "release_title=Xiaomi Pad 5 Fedora DNF Repository" >> "$GITHUB_OUTPUT"
-            echo "expected_kernel_release=" >> "$GITHUB_OUTPUT"
-          fi
 
       - name: Install Host Tools
         run: |
@@ -66,41 +55,38 @@ jobs:
       - name: Create Repo Staging Directory
         run: mkdir -p rpm-repo
 
-      - name: Import Stable 7.3 Kernel RPM Packages
-        if: (github.event_name == 'push' || inputs.import_kernel) && steps.track.outputs.track == '7.3'
+      - name: Import Kernel RPM Packages
+        if: (github.event_name == 'push' || inputs.import_kernel)
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          KERNEL_TRACK: ${{ matrix.track }}
+          KERNEL_BRANCH: ${{ matrix.import_branch }}
+          KERNEL_RUN_ID: ${{ matrix.kernel_run_id }}
+          KERNEL_COMMIT: ${{ matrix.kernel_commit }}
+          EXPECTED_KERNEL_RELEASE: ${{ matrix.expected_kernel_release }}
         run: |
           chmod +x .github/scripts/*.py
-          # RPM kernel packages share a single name ("kernel"), so the stable
-          # 7.3 and opt-in 7.4 tracks must be published to separate releases.
-          python3 .github/scripts/import-kernel-rpm.py \
-            --repo "Kumar-Jy/linux" \
-            --branch "nabu/7.3.y" \
-            --pkgver "7.3" \
-            --output-dir rpm-repo || echo "Kernel import failed or not found, continuing."
-
-      - name: Import Pinned 7.4 Kernel RPM Packages
-        if: (github.event_name == 'push' || inputs.import_kernel) && steps.track.outputs.track == '7.4'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          chmod +x .github/scripts/*.py
-          python3 .github/scripts/import-kernel-rpm.py \
-            --repo "Kumar-Jy/linux" \
-            --branch "nabu/7.4.y" \
-            --pkgver "7.4" \
-            --run-id "$KERNEL_RUN_ID" \
-            --commit "$KERNEL_COMMIT" \
-            --expect-kernel-release "$KERNEL_RELEASE" \
-            --output-dir rpm-repo || {
-              echo "::warning::Pinned 7.4 CI artifact import failed; trying published 7.4 release"
-            }
+          args=(
+            --repo "Kumar-Jy/linux"
+            --branch "$KERNEL_BRANCH"
+            --pkgver "$KERNEL_TRACK"
+            --output-dir rpm-repo
+          )
+          if [ -n "$KERNEL_RUN_ID" ]; then
+            args+=(
+              --run-id "$KERNEL_RUN_ID"
+              --commit "$KERNEL_COMMIT"
+              --expect-kernel-release "$EXPECTED_KERNEL_RELEASE"
+            )
+          fi
+          python3 .github/scripts/import-kernel-rpm.py "${args[@]}" || {
+            echo "::warning::Kernel import failed or not found for $KERNEL_TRACK; reusing published release assets if needed"
+          }
 
       - name: Reuse Published Kernel Packages
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.track.outputs.release_tag }}
+          RELEASE_TAG: ${{ matrix.release_tag }}
         run: |
           if compgen -G "rpm-repo/kernel-[0-9]*.aarch64.rpm" >/dev/null; then
             echo "Kernel RPMs already staged"
@@ -124,7 +110,7 @@ jobs:
 
       - name: Build Device RPM Packages
         env:
-          EXPECTED_KERNEL_RELEASE: ${{ steps.track.outputs.expected_kernel_release }}
+          EXPECTED_KERNEL_RELEASE: ${{ matrix.expected_kernel_release }}
         run: |
           chmod +x .github/scripts/*.sh .github/scripts/*.py 2>/dev/null || true
           podman run --rm \
@@ -157,62 +143,95 @@ jobs:
                 bash ./.github/scripts/build-rpm-packages.sh /work/rpm-repo
             '
 
-      - name: Generate DNF Metadata
+      - name: Generate and Validate DNF Metadata
         run: |
           bash ./.github/scripts/generate-rpm-repo.sh "$PWD/rpm-repo"
+          bash ./.github/scripts/validate-rpm-repo.sh "$PWD/rpm-repo"
+
+      - name: Stage and Validate Pages Channel
+        run: |
+          rm -rf pages-repo
+          mkdir -p pages-repo
+          for rpm in rpm-repo/*.rpm; do
+            [ -f "$rpm" ] || continue
+            case "$(basename "$rpm")" in
+              kernel-debuginfo-*) continue ;;
+            esac
+            cp -p "$rpm" pages-repo/
+          done
+          if compgen -G "pages-repo/kernel-debuginfo-*.rpm" >/dev/null; then
+            echo "ERROR: kernel-debuginfo must not be published to Pages" >&2
+            exit 1
+          fi
+          bash ./.github/scripts/generate-rpm-repo.sh "$PWD/pages-repo"
+          bash ./.github/scripts/validate-rpm-repo.sh "$PWD/pages-repo"
+          ls -lh pages-repo/
 
       - name: Publish to GitHub Release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          RELEASE_TAG: ${{ steps.track.outputs.release_tag }}
-          RELEASE_TITLE: ${{ steps.track.outputs.release_title }}
-          KERNEL_TRACK: ${{ steps.track.outputs.track }}
+          CHANNEL: ${{ matrix.channel }}
+          RELEASE_TAG: ${{ matrix.release_tag }}
+          RELEASE_TITLE: ${{ matrix.release_title }}
         run: |
+          set -euo pipefail
           TAG="$RELEASE_TAG"
           REPO="${{ github.repository }}"
           TITLE="$RELEASE_TITLE"
-          if [ "$KERNEL_TRACK" = "7.4" ]; then
-            cat > release-notes.md << EOF
-          # Fedora 7.4 DNF Repository for Xiaomi Pad 5 (nabu) — Opt-in Track
+          KERNEL_RPM=$(find rpm-repo -maxdepth 1 -name 'kernel-[0-9]*.aarch64.rpm' | sort -V | tail -n1)
+          [ -n "$KERNEL_RPM" ] || { echo "ERROR: no kernel RPM found for release notes" >&2; exit 1; }
+          KERNEL_BASE=$(basename "$KERNEL_RPM" .aarch64.rpm)
+          KERNEL_SUFFIX=${KERNEL_BASE#kernel-}
+          KERNEL_VERSION=${KERNEL_SUFFIX%-*}
+          KERNEL_RELEASE=${KERNEL_VERSION//_/-}
 
-          This is the **separate opt-in Linux 7.4 repository** (\`$KERNEL_RELEASE\`).
-          It is independent from the stable 7.3 \`fedora\` release and is never added
-          to the stable repository automatically.
+          if [ "$CHANNEL" = "stable" ]; then
+            cat > release-notes.md << EOF
+          # Fedora stable DNF Repository for Xiaomi Pad 5 (nabu)
+
+          This is the default **stable** channel (Linux 7.4, kernel \`$KERNEL_RELEASE\`).
 
           ## How to Add This Repository to Fedora
 
-          Create \`/etc/yum.repos.d/nabu-7.4.repo\`:
+          Create \`/etc/yum.repos.d/nabu.repo\`:
 
           \`\`\`ini
-          [nabu-7.4]
-          name=Xiaomi Pad 5 (nabu) Fedora 7.4 Opt-in Repository
-          baseurl=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/$TAG/
+          [nabu]
+          name=Xiaomi Pad 5 (nabu) Fedora stable Repository
+          baseurl=https://kumar-jy.github.io/nabu-pkgs/stable/
           enabled=1
           gpgcheck=0
           \`\`\`
 
-          Disable the stable \`[nabu]\` repository while using this opt-in track.
-          The Fedora installer workflow supports this track with \`kernel_track: 7.4\`.
+          Enable only one channel (\`stable\` or \`lts\`) in \`/etc/yum.repos.d/nabu.repo\`.
+          The channels are separate because track packages share names.
 
           - **Kernel release:** \`$KERNEL_RELEASE\`
-          - **Pinned CI run:** \`$KERNEL_RUN_ID\`
-          - **Pinned commit:** \`$KERNEL_COMMIT\`
+          - **Pinned CI run:** \`${{ matrix.kernel_run_id }}\`
+          - **Pinned commit:** \`${{ matrix.kernel_commit }}\`
           EOF
           else
-            cat > release-notes.md << 'EOF'
-          # Fedora DNF Repository for Xiaomi Pad 5 (nabu)
+            cat > release-notes.md << EOF
+          # Fedora lts DNF Repository for Xiaomi Pad 5 (nabu)
+
+          This is the **lts** fallback channel (Linux 7.3, kernel \`$KERNEL_RELEASE\`).
 
           ## How to Add This Repository to Fedora
 
-          Create `/etc/yum.repos.d/nabu.repo`:
+          Create \`/etc/yum.repos.d/nabu.repo\`:
 
-          ```ini
+          \`\`\`ini
           [nabu]
-          name=Xiaomi Pad 5 (nabu) Fedora Repository
-          baseurl=https://github.com/Kumar-Jy/nabu-pkgs/releases/download/fedora/
+          name=Xiaomi Pad 5 (nabu) Fedora lts Repository
+          baseurl=https://kumar-jy.github.io/nabu-pkgs/lts/
           enabled=1
           gpgcheck=0
-          ```
+          \`\`\`
+
+          Enable only one channel (\`stable\` or \`lts\`) in \`/etc/yum.repos.d/nabu.repo\`.
+          The channels are separate because track packages share names.
+
+          - **Kernel release:** \`$KERNEL_RELEASE\`
           EOF
           fi
 
@@ -240,3 +259,81 @@ jobs:
             tar -czf repodata.tar.gz -C rpm-repo repodata
             gh release upload "$TAG" repodata.tar.gz --repo "$REPO" --clobber
           fi
+
+      - name: Upload Pages Channel Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: fedora-repo-${{ matrix.channel }}
+          path: pages-repo/*
+          if-no-files-found: error
+          retention-days: 90
+          compression-level: 0
+
+  deploy:
+    name: Deploy GitHub Pages Repository
+    needs: build-and-publish
+    runs-on: ubuntu-24.04-arm
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Download stable channel
+        uses: actions/download-artifact@v8
+        with:
+          name: fedora-repo-stable
+          path: site/stable
+
+      - name: Download lts channel
+        uses: actions/download-artifact@v8
+        with:
+          name: fedora-repo-lts
+          path: site/lts
+
+      - name: Validate Pages Channels
+        run: |
+          set -euo pipefail
+          for channel in stable lts; do
+            bash ./.github/scripts/validate-rpm-repo.sh "$PWD/site/$channel"
+            if find "site/$channel" -maxdepth 1 -type f -name 'kernel-debuginfo-*.rpm' | grep -q .; then
+              echo "ERROR: kernel-debuginfo found in Pages channel $channel" >&2
+              exit 1
+            fi
+          done
+          compgen -G "site/stable/kernel-7.4*.aarch64.rpm" >/dev/null || {
+            echo "ERROR: stable channel is missing a 7.4 kernel" >&2
+            exit 1
+          }
+          if compgen -G "site/stable/kernel-7.3*.aarch64.rpm" >/dev/null; then
+            echo "ERROR: stable channel contains a 7.3 kernel" >&2
+            exit 1
+          fi
+          compgen -G "site/lts/kernel-7.3*.aarch64.rpm" >/dev/null || {
+            echo "ERROR: lts channel is missing a 7.3 kernel" >&2
+            exit 1
+          }
+          if compgen -G "site/lts/kernel-7.4*.aarch64.rpm" >/dev/null; then
+            echo "ERROR: lts channel contains a 7.4 kernel" >&2
+            exit 1
+          fi
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v6
+
+      - name: Upload Pages Artifact
+        uses: actions/upload-pages-artifact@v5
+        with:
+          path: site
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v5

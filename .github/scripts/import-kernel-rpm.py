@@ -4,7 +4,7 @@ Import linux-nabu Fedora .rpm packages dynamically from Kumar-Jy/linux releases
 or CI artifacts.
 
 Supports pinning to a specific workflow run/commit and verifying the exact
-kernel release so opt-in tracks such as 7.4 can never pick up the wrong kernel.
+kernel release so separate kernel tracks such as 7.4 can never pick up the wrong kernel.
 """
 import argparse
 import datetime
