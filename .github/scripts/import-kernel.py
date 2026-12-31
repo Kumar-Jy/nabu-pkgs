@@ -254,8 +254,6 @@ def validate_packages(pkg_paths, pkgbase, pkgver):
             raise ValueError(f"Unexpected or duplicate package {name!r}; expected track {pkgbase}")
         if pkgver and pkgver != "latest" and not re.match(r"^" + re.escape(pkgver) + r"(?:[.\-]|$)", version):
             raise ValueError(f"Package {name} version {version!r} does not match {pkgver}")
-        if pkgbase == "linux-nabu-rc" and not re.search(r"(?:[.\-])rc\d", version):
-            raise ValueError(f"RC track requires a release candidate, got {version!r}")
         if pkgbase == "linux-nabu-rc":
             stable_name = "linux-nabu" if name == pkgbase else "linux-nabu-headers"
             conflicts = {re.split(r"[<>=]", value)[0] for value in info.get("conflict", [])}
