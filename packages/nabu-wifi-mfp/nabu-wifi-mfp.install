@@ -1,0 +1,11 @@
+post_install() {
+  /usr/lib/nabu-wifi-mfp sync || true
+}
+
+post_upgrade() {
+  /usr/lib/nabu-wifi-mfp sync || true
+}
+
+pre_remove() {
+  /usr/lib/nabu-wifi-mfp remove || true
+}

@@ -7,14 +7,14 @@
 
 pkgname=linux-firmware-xiaomi-nabu
 pkgver=25.04.26
-pkgrel=3
+pkgrel=4
 pkgdesc="Qualcomm/DSP firmware for Xiaomi Pad 5 (nabu)"
 arch=('any')
 url="https://github.com/linux-msm/linux-firmware-msm"
 license=('custom:proprietary')
 changelog=ChangeLog
 install=linux-firmware-xiaomi-nabu.install
-depends=('linux-firmware-whence' 'linux-firmware-atheros')
+depends=('linux-firmware-whence' 'linux-firmware-atheros' 'nabu-wifi-mfp')
 source=("fw-src.pkg.tar.xz::https://github.com/rodriguezst/arch-repo/releases/download/aarch64/$pkgname-$pkgver-1-any.pkg.tar.xz"
         "ChangeLog"
         "$pkgname.install")

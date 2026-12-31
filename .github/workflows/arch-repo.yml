@@ -21,7 +21,7 @@ on:
         description: Build widevine
       kernel_tracks:
         type: choice
-        default: "7.3"
+        default: "both"
         description: Kernel tracks to import (7.3 = stable, rc = 7.4 RC, both, none)
         options:
           - "7.3"
@@ -159,7 +159,7 @@ jobs:
                  if $system_monitor then "system-monitor" else empty end,
                  if $qcom_daemons then "qrtr", "rmtfs", "tqftpserv" else empty end,
                  if $alsa_ucm_conf_xiaomi_nabu then "alsa-ucm-conf-xiaomi-nabu" else empty end,
-                 if $linux_firmware_xiaomi_nabu then "linux-firmware-xiaomi-nabu" else empty end,
+                 if $linux_firmware_xiaomi_nabu then "linux-firmware-xiaomi-nabu", "nabu-wifi-mfp" else empty end,
                  if $nabu_backup then "nabu-backup" else empty end,
                  if $nabu_autobrightness then "nabu-autobrightness" else empty end,
                  if $camera_stack then "camera-studio", "camera-bridge", "pipewire", "libcamera" else empty end,
@@ -171,7 +171,7 @@ jobs:
                  if $virtual_keyboards then "wvkbd", "oskb", "plasma-keyboard-full-layout" else empty end,
                  if $rofi then "rofi" else empty end ]' > matrix.json
           else
-            echo '["bootc","code","widevine","linux-nabu-73","nabu-pmac","nabu-tablet-mode","google-chrome","hexagonrpcd","iris-vaapi","evdi-dkms","displaylink","system-monitor","qrtr","rmtfs","tqftpserv","brave-bin","alsa-ucm-conf-xiaomi-nabu","linux-firmware-xiaomi-nabu","nabu-backup","nabu-autobrightness","camera-studio","camera-bridge","nabu-torch","sddm-nabu","wlogout","ffmpeg-iris","mpv-iris","vlc-nabu","nabu-boot-tools","nabu-kclean","libssc","iio-sensor-proxy","stylus-popup","plasma-keyboard-full-layout","wvkbd","oskb","rofi","pipewire","libcamera"]' > matrix.json
+            echo '["bootc","code","widevine","linux-nabu-73","linux-nabu-rc","nabu-pmac","nabu-tablet-mode","google-chrome","hexagonrpcd","iris-vaapi","evdi-dkms","displaylink","system-monitor","qrtr","rmtfs","tqftpserv","brave-bin","alsa-ucm-conf-xiaomi-nabu","linux-firmware-xiaomi-nabu","nabu-wifi-mfp","nabu-backup","nabu-autobrightness","camera-studio","camera-bridge","nabu-torch","sddm-nabu","wlogout","ffmpeg-iris","mpv-iris","vlc-nabu","nabu-boot-tools","nabu-kclean","libssc","iio-sensor-proxy","stylus-popup","plasma-keyboard-full-layout","wvkbd","oskb","rofi","pipewire","libcamera"]' > matrix.json
           fi
           pkg=$(cat matrix.json)
           echo "pkg=$pkg" >> "$GITHUB_OUTPUT"

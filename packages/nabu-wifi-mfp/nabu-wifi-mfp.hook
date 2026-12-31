@@ -1,0 +1,12 @@
+[Trigger]
+Operation = Install
+Operation = Upgrade
+Operation = Remove
+Type = Path
+Target = usr/lib/firmware/ath10k/WCN3990/hw1.0/firmware-5.bin*
+Target = usr/lib/firmware/qcom/sm8150/xiaomi/nabu/wlanmdsp.mbn
+
+[Action]
+Description = Syncing Xiaomi Pad 5 WCN3990 MFP firmware override...
+When = PostTransaction
+Exec = /usr/lib/nabu-wifi-mfp sync

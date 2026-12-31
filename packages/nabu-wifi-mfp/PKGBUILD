@@ -1,0 +1,19 @@
+# Maintainer: Kumar-Jy
+pkgname=nabu-wifi-mfp
+pkgver=1
+pkgrel=1
+pkgdesc="Temporary ath10k MFP metadata fix for Xiaomi Pad 5 (nabu)"
+arch=('any')
+url="https://github.com/Kumar-Jy/nabu-pkgs"
+license=('MIT')
+depends=('python' 'linux-firmware-atheros')
+install=nabu-wifi-mfp.install
+source=('nabu-wifi-mfp'
+        'nabu-wifi-mfp.hook')
+sha256sums=('SKIP'
+            'SKIP')
+
+package() {
+  install -Dm755 "$srcdir/nabu-wifi-mfp" "$pkgdir/usr/lib/nabu-wifi-mfp"
+  install -Dm644 "$srcdir/nabu-wifi-mfp.hook" "$pkgdir/usr/share/libalpm/hooks/90-nabu-wifi-mfp.hook"
+}
