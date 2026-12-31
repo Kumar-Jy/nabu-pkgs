@@ -1,0 +1,11 @@
+Package: nabu-wifi-mfp
+Version: 1.0-1
+Architecture: all
+Maintainer: Kumar-Jy <https://github.com/Kumar-Jy>
+Section: net
+Priority: optional
+Depends: python3, linux-firmware
+Description: Temporary ath10k MFP metadata fix for Xiaomi Pad 5 (nabu)
+ Enables the ath10k MFP peer flag via /usr/lib/firmware/updates/ only for
+ the verified Nabu radio firmware and stock WCN3990 metadata combination,
+ and withdraws the override automatically if either file changes.

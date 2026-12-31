@@ -1,0 +1,107 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: MIT
+"""Manage the temporary WCN3990 MFP capability override on Ubuntu Nabu."""
+import hashlib
+import lzma
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+
+FW = Path("/usr/lib/firmware")
+DT = Path("/sys/firmware/devicetree/base/compatible")
+RADIO = Path("qcom/sm8150/xiaomi/nabu/wlanmdsp.mbn")
+META = Path("ath10k/WCN3990/hw1.0/firmware-5.bin")
+# WLAN.HL.3.2.0-01164-QCAHLSWMTPLZ-1.424057.3
+NABU = "87c2c7bb1fe97eaf007a947832feba0898644b4d6626ac8ef49d8b94dd82604b"
+STOCK = "fef6539e0127579536bc977be57a90d018b83f2931fedc3a8870fbe38d6c4127"
+FIXED = "5a2be7e78fea5997be65af401e13d5a0832b960680c73b08a4a4359765441db6"
+
+
+def digest(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def read_stock_meta(path):
+    if os.path.lexists(path) and not Path(path).is_symlink():
+        return bytearray(Path(path).read_bytes()[:61])
+    zst_path = Path(str(path) + ".zst")
+    if zst_path.is_file() and not zst_path.is_symlink():
+        try:
+            out = subprocess.check_output(["zstd", "-dc", str(zst_path)])
+            return bytearray(out[:61])
+        except (FileNotFoundError, subprocess.CalledProcessError):
+            return None
+    xz_path = Path(str(path) + ".xz")
+    if xz_path.is_file() and not xz_path.is_symlink():
+        try:
+            with lzma.open(xz_path) as f:
+                return bytearray(f.read(61))
+        except (FileNotFoundError, EOFError, lzma.LZMAError):
+            return None
+    return None
+
+
+def candidate():
+    # An offline Nabu rootfs build may have no live device tree.
+    if DT.exists() and b"xiaomi,nabu" not in DT.read_bytes().split(b"\0"):
+        return None
+    if not (FW / RADIO).is_file() or digest((FW / RADIO).read_bytes()) != NABU:
+        return None
+    data = read_stock_meta(FW / META)
+    if data is None or digest(data) != STOCK:
+        return None
+    # In this exact 60-byte file, the features IE starts at byte 32.
+    # Bit 12 is ATH10K_FW_FEATURE_MFP_SUPPORT (ath10k/core.h).
+    data[33] |= 0x10
+    if digest(data) != FIXED:
+        raise SystemExit("Unexpected WCN3990 metadata result")
+    return data
+
+
+def main(action):
+    out = FW / "updates" / META
+    mark = out.with_name("nabu-wifi-mfp.bin")
+    for parent in out.parents:
+        if parent == FW:
+            break
+        if parent.is_symlink():
+            raise SystemExit(f"Refusing symlink directory {parent}")
+    if mark.is_symlink() or (mark.exists() and digest(mark.read_bytes()) != FIXED):
+        raise SystemExit(f"Unexpected file at {mark}")
+    owned = (mark.is_file() and not out.is_symlink() and out.is_file()
+             and out.samefile(mark))
+    if action == "status":
+        if not owned:
+            raise SystemExit("No managed override")
+        print("Managed override present")
+        return
+    conflict = any(os.path.lexists(str(out) + ext) for ext in (".xz", ".zst"))
+    data = candidate() if action == "sync" and not conflict else None
+    if data is None or (not owned and os.path.lexists(out)):
+        if owned:
+            out.unlink()
+        mark.unlink(missing_ok=True)
+        return
+    if owned:
+        return
+    out.parent.mkdir(parents=True, exist_ok=True)
+    if not mark.exists():
+        with tempfile.NamedTemporaryFile(dir=out.parent) as tmp:
+            tmp.write(data)
+            tmp.flush()
+            os.fchmod(tmp.fileno(), 0o644)
+            os.fsync(tmp.fileno())
+            os.link(tmp.name, mark)
+    try:
+        os.link(mark, out)
+    except FileExistsError:
+        mark.unlink()
+        return
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2 or sys.argv[1] not in ("sync", "remove", "status"):
+        raise SystemExit("Usage: nabu-wifi-mfp sync|remove|status")
+    main(sys.argv[1])

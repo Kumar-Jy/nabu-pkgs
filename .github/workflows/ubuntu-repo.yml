@@ -48,12 +48,11 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           chmod +x .github/scripts/*.py
-          # Stable track only. The 7.4 RC track is published by the arch
-          # branch as linux-nabu-rc and is intentionally not imported here.
+          # Import 7.4 kernel track from Kumar-Jy/linux (nabu/7.4.y).
           python3 .github/scripts/import-kernel-deb.py \
             --repo "Kumar-Jy/linux" \
-            --branch "nabu/7.3.y" \
-            --pkgver "7.3" \
+            --branch "nabu/7.4.y" \
+            --pkgver "7.4" \
             --output-dir apt-repo || echo "Kernel import failed or not found, continuing."
 
       - name: Reuse Published Kernel Packages
