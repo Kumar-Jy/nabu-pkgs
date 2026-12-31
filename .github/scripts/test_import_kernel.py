@@ -71,9 +71,9 @@ class ImportTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             kernel.validate_packages(self.pair(version="7.40.rc1-0"), "linux-nabu-rc", "7.4")
 
-    def test_final_release_not_rc(self):
-        with self.assertRaises(ValueError):
-            kernel.validate_packages(self.pair(version="7.4.0-0"), "linux-nabu-rc", "7.4")
+    def test_final_release_allowed_on_rc_track(self):
+        pkgs = kernel.validate_packages(self.pair(version="7.4.0-1"), "linux-nabu-rc", "7.4")
+        self.assertEqual(set(pkgs), {"linux-nabu-rc", "linux-nabu-rc-headers"})
 
     def test_missing_headers_rejected(self):
         with self.assertRaises(ValueError):
