@@ -33,8 +33,8 @@ jobs:
             release_title: Xiaomi Pad 5 Fedora Stable (7.4) DNF Repository
             import_branch: nabu/7.4.y
             expected_kernel_release: 7.4.0-krjy
-            kernel_run_id: "52091646322"
-            kernel_commit: 8b3eea9b785218a8d5dc01c1a6a7dff8e705204a
+            kernel_run_id: "52994306630"
+            kernel_commit: 429a668ef3e9f93d0f482ddc62ffb33f5b238635
           - track: "7.3"
             channel: lts
             release_tag: fedora

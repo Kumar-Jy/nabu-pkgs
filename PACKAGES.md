@@ -45,6 +45,7 @@ This document lists all packages available in the **`nabu-pkgs` Fedora repositor
 | :--- | :--- |
 | **`xiaomi-nabu-alsa`** | ALSA Use Case Manager (UCM2) configuration for quad Cirrus CS35L41 speakers, 24-bit microphone routing, tuned analog volume headroom, and PipeWire quantum/buffer fixes for Waydroid and containers. |
 | **`xiaomi-nabu-firmware`** | Proprietary Qualcomm DSP, Hexagon, sensor, Ath10k Wi-Fi/BT, and Cirrus amp firmware blobs. |
+| **`nabu-wifi-mfp`** | Temporary WCN3990 Wi-Fi workaround for networks using protected management frames. Installed by `xiaomi-nabu-firmware` and active only with the tested Nabu radio image and stock metadata. |
 
 ---
 
